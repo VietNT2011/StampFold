@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'stamp_archive.dart';
 import 'stamp_label.dart';
@@ -212,6 +213,30 @@ class ArchivedStampScreen extends StatefulWidget {
 
 class _ArchivedStampScreenState extends State<ArchivedStampScreen> {
   bool _deleting = false;
+  bool _sharing = false;
+
+  Future<void> _share(BuildContext buttonContext) async {
+    setState(() => _sharing = true);
+    try {
+      final bytes = await widget.archive.readStamp(widget.stamp);
+      if (!mounted || !buttonContext.mounted) return;
+      if (bytes == null) throw StateError('Missing stamp image');
+      final anchor = buttonContext.findRenderObject() as RenderBox;
+      final date = widget.stamp.createdAt.toIso8601String().split('T').first;
+      final name = 'stampfold-$date.png';
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(bytes, mimeType: 'image/png', name: name)],
+          fileNameOverrides: [name],
+          sharePositionOrigin: anchor.localToGlobal(Offset.zero) & anchor.size,
+        ),
+      );
+    } catch (_) {
+      if (mounted) _showArchiveError(context, StampLabel.shareStampError);
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
 
   Future<void> _delete() async {
     final confirm = await showDialog<bool>(
@@ -248,9 +273,16 @@ class _ArchivedStampScreenState extends State<ArchivedStampScreen> {
       MaterialLocalizations.of(context)
           .formatMediumDate(widget.stamp.createdAt),
       actions: [
+        Builder(
+          builder: (context) => IconButton(
+            tooltip: StampLabel.shareStamp.of(context),
+            onPressed: _sharing || _deleting ? null : () => _share(context),
+            icon: const Icon(Icons.ios_share_rounded),
+          ),
+        ),
         IconButton(
           tooltip: StampLabel.deleteStamp.of(context),
-          onPressed: _deleting ? null : _delete,
+          onPressed: _deleting || _sharing ? null : _delete,
           icon: const Icon(Icons.delete_outline_rounded),
         ),
       ],

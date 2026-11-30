@@ -1,6 +1,12 @@
 import 'package:flutter/widgets.dart';
 
 enum StampLabel {
+  shareStamp('Share PNG', 'Chia sẻ PNG', '分享 PNG'),
+  shareStampError(
+    'Could not share the stamp.',
+    'Không chia sẻ được tem.',
+    '无法分享邮票。',
+  ),
   homeDescription(
     'Turn small moments into photo stamps.',
     'Biến khoảnh khắc đời thường thành tem ảnh.',
