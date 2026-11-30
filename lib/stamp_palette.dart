@@ -1,7 +1,8 @@
 import 'package:flutter/painting.dart';
 
-const stampPaper = Color(0xFFFFF8EB);
-const stampInk = Color(0xFF27344E);
-const stampBlue = Color(0xFF344D87);
-const stampSky = Color(0xFFD9E6F6);
-const stampPeach = Color(0xFFF1B482);
+const stampPaper = Color(0xFFFFF8E9);
+const stampInk = Color(0xFF302E24);
+const stampGreen = Color(0xFF36573F);
+const stampLeaf = Color(0xFFE2E8D8);
+const stampPeach = Color(0xFFE0A27E);
+const stampRule = Color(0xFFDFD4BF);

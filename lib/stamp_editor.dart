@@ -256,7 +256,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
                 dimension: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: stampBlue,
+                  color: stampGreen,
                   semanticsLabel: StampLabel.openingCamera.of(context),
                 ),
               )
@@ -287,11 +287,11 @@ class _StampEditorScreenState extends State<StampEditorScreen>
   Widget _artboard() => DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(28),
-      border: Border.all(color: const Color(0xFFCDD9EB)),
+      border: Border.all(color: const Color(0xFFCBD6C3)),
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [stampSky, Color(0xFFEAF0F8), Color(0xFFF8E6D1)],
+        colors: [stampLeaf, Color(0xFFF0F3E8), Color(0xFFF6E4CC)],
       ),
     ),
     child: ClipRRect(
@@ -333,7 +333,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
         label: Text(label.of(context)),
         style: TextButton.styleFrom(
           foregroundColor: stampInk,
-          backgroundColor: selected ? stampSky : stampPaper,
+          backgroundColor: selected ? stampLeaf : stampPaper,
           minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           shape: const StadiumBorder(),
@@ -360,12 +360,12 @@ class _StampEditorScreenState extends State<StampEditorScreen>
       tooltip: label,
       style: IconButton.styleFrom(
         fixedSize: const Size.square(70),
-        foregroundColor: stampBlue,
+        foregroundColor: stampGreen,
         disabledForegroundColor: const Color(0xFFA6AFC0),
-        backgroundColor: const Color(0xFFE6EDF8),
+        backgroundColor: const Color(0xFFE9EEE1),
         disabledBackgroundColor: const Color(0xFFECE8E0),
         side: BorderSide(
-          color: action == null ? const Color(0xFFC6C4BE) : stampBlue,
+          color: action == null ? const Color(0xFFC6C4BE) : stampGreen,
         ),
       ),
       icon: _loading
@@ -482,6 +482,12 @@ class _StampEditorScreenState extends State<StampEditorScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      toolbarHeight: 46,
+      backgroundColor: stampPaper,
+      leading: const BackButton(),
+      scrolledUnderElevation: 0,
+    ),
     body: SafeArea(
       minimum: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Center(
@@ -489,7 +495,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
           constraints: const BoxConstraints(maxWidth: 930),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth >= 650 && constraints.maxHeight >= 300) {
+              if (constraints.maxWidth >= 650 && constraints.maxHeight >= 230) {
                 return Row(
                   children: [
                     Expanded(child: _artboard()),
@@ -539,7 +545,7 @@ class _PostcardPainter extends CustomPainter {
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(hills, Paint()..color = const Color(0x70B5CBE6));
+    canvas.drawPath(hills, Paint()..color = const Color(0x70ABBD9B));
   }
 
   @override
@@ -552,7 +558,7 @@ class _GalleryIconPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final outlines = Paint()
-      ..color = stampBlue
+      ..color = stampGreen
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.55
       ..strokeCap = StrokeCap.round

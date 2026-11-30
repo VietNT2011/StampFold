@@ -1,6 +1,11 @@
 import 'package:flutter/widgets.dart';
 
 enum StampLabel {
+  homeDescription(
+    'Turn small moments into photo stamps.',
+    'Biến khoảnh khắc đời thường thành tem ảnh.',
+  ),
+  createStamp('Create a stamp', 'Tạo tem'),
   livePreview(
     'Live camera in the stamp frame',
     'Camera trực tiếp trong khung tem',

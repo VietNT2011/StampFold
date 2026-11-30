@@ -1,0 +1,168 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'stamp_editor.dart';
+import 'stamp_label.dart';
+import 'stamp_palette.dart';
+import 'stamp_preview.dart';
+
+class StampHomeScreen extends StatelessWidget {
+  const StampHomeScreen({super.key});
+
+  Widget _actions(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text(
+        'StampFold',
+        style: TextStyle(
+          fontFamily: 'Fraunces',
+          fontWeight: FontWeight.w600,
+          fontSize: 34,
+          color: stampInk,
+          height: 1.1,
+        ),
+      ),
+      const SizedBox(height: 10),
+      Text(
+        StampLabel.homeDescription.of(context),
+        style: const TextStyle(color: stampInk, fontSize: 14, height: 1.6),
+      ),
+      const SizedBox(height: 28),
+      FilledButton(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const StampEditorScreen()),
+        ),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(54),
+          backgroundColor: stampGreen,
+          foregroundColor: stampPaper,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: Text(StampLabel.createStamp.of(context)),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      minimum: const EdgeInsets.all(20),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 640;
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide ? 760 : 410),
+                  child: wide
+                      ? Row(
+                          children: [
+                            const Expanded(child: _CoverCard()),
+                            const SizedBox(width: 36),
+                            Expanded(child: _actions(context)),
+                          ],
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const _CoverCard(),
+                            const SizedBox(height: 32),
+                            _actions(context),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class _CoverCard extends StatelessWidget {
+  const _CoverCard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(maxHeight: 270),
+    decoration: BoxDecoration(
+      color: stampLeaf,
+      border: Border.all(color: const Color(0xFFD1DAC7)),
+      borderRadius: BorderRadius.circular(26),
+    ),
+    child: const AspectRatio(
+      aspectRatio: 1.46,
+      child: CustomPaint(painter: _CoverPainter()),
+    ),
+  );
+}
+
+class _CoverPainter extends CustomPainter {
+  const _CoverPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final edge = size.shortestSide * .51;
+    final paper = Paint()..color = const Color(0xFFCED9C4);
+    canvas.drawCircle(center, edge * .72, paper);
+    canvas.save();
+    canvas.translate(center.dx - edge * .64, center.dy - edge * .31);
+    canvas.rotate(-.17);
+    const stamp = StampPreviewPainter(
+      image: null,
+      focus: Offset(.5, .5),
+      zoom: minimumZoom,
+    );
+    final stampSize = Size(edge, edge * .84);
+    stamp.paint(canvas, stampSize);
+    final inner = stampWindow(stampSize);
+    canvas.drawRect(inner, Paint()..color = const Color(0xFFA9BEA1));
+    canvas.drawCircle(
+      Offset(inner.right - inner.width * .24, inner.top + inner.height * .29),
+      edge * .09,
+      Paint()..color = stampPeach,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(inner.left, inner.bottom - inner.height * .22)
+        ..quadraticBezierTo(
+          inner.center.dx,
+          inner.top,
+          inner.right,
+          inner.bottom,
+        )
+        ..lineTo(inner.left, inner.bottom)
+        ..close(),
+      Paint()..color = const Color(0xFF52775B),
+    );
+    canvas.restore();
+
+    final postmark = Offset(center.dx + edge * .38, center.dy + edge * .25);
+    final ink = Paint()
+      ..color = const Color(0xFF8F5441)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.35
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(postmark, edge * .24, ink);
+    canvas.drawCircle(postmark, edge * .19, ink);
+    for (var line = -1; line <= 1; line++) {
+      final start = postmark + Offset(edge * .28, line * edge * .09);
+      canvas.drawPath(
+        Path()
+          ..moveTo(start.dx, start.dy)
+          ..relativeQuadraticBezierTo(edge * .15, -edge * .10, edge * .30, 0),
+        ink,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CoverPainter oldDelegate) => false;
+}

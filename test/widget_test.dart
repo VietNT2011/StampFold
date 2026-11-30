@@ -5,7 +5,11 @@ import 'package:stampfold/main.dart';
 import 'package:stampfold/stamp_preview.dart';
 
 void main() {
-  for (final size in [const Size(360, 640), const Size(390, 660)]) {
+  for (final size in [
+    const Size(360, 640),
+    const Size(390, 660),
+    const Size(780, 375),
+  ]) {
     final english = size.width == 390;
     testWidgets('Keeps camera controls visible at ${size.width.toInt()} px', (
       tester,
@@ -21,8 +25,10 @@ void main() {
 
       const cameraChannel = MethodChannel('plugins.flutter.io/camera');
       final messenger = tester.binding.defaultBinaryMessenger;
+      var cameraChecks = 0;
       messenger.setMockMethodCallHandler(cameraChannel, (call) async {
         expect(call.method, 'availableCameras');
+        cameraChecks++;
         return [];
       });
       addTearDown(
@@ -30,11 +36,16 @@ void main() {
       );
 
       await tester.pumpWidget(const StampFoldApp());
+      expect(find.text('StampFold'), findsOneWidget);
+      expect(cameraChecks, 0);
+      await tester.tap(find.text(english ? 'Create a stamp' : 'Tạo tem'));
+      await tester.pump();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('StampFold'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(cameraChecks, greaterThan(0));
+      expect(find.text('StampFold').hitTestable(), findsNothing);
       expect(
         find.byTooltip(english ? 'Take photo' : 'Chụp ảnh').hitTestable(),
         findsOneWidget,
@@ -55,10 +66,12 @@ void main() {
             widget.size.shortestSide > 40,
       );
       expect(tester.getSize(preview).aspectRatio, closeTo(.8, .01));
-      expect(
-        tester.getCenter(pickPhoto).dy,
-        greaterThan(tester.getBottomLeft(preview).dy),
-      );
+      if (size.width < 650) {
+        expect(
+          tester.getCenter(pickPhoto).dy,
+          greaterThan(tester.getBottomLeft(preview).dy),
+        );
+      }
 
       await tester.tap(find.text(english ? 'Square' : 'Vuông'));
       await tester.pump();
