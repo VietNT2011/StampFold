@@ -18,10 +18,11 @@ class StampPress extends StatelessWidget {
   Widget build(BuildContext context) => RepaintBoundary(
     child: LayoutBuilder(
       builder: (context, constraints) {
-        final surface = Size(
-          math.min(constraints.maxWidth, 520),
-          math.min(constraints.maxHeight, 510),
+        final machineScale = math.min(
+          520 / 360,
+          math.min(constraints.maxWidth / 360, constraints.maxHeight / 320),
         );
+        final surface = Size(360 * machineScale, 320 * machineScale);
         final height = math.min(
           surface.height * .49,
           surface.width * .68 / aspectRatio,

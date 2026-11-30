@@ -510,20 +510,12 @@ class _StampEditorScreenState extends State<StampEditorScreen>
   }
 
   Widget _shutter() {
-    final retake = _image != null;
-    final action = _busy
-        ? null
-        : retake
-        ? _retake
-        : _camera.controller == null
+    final action = _busy || _camera.controller == null
         ? null
         : () => _openPhoto(_camera.capture, failure: StampLabel.captureError);
-    final label = (retake ? StampLabel.retake : StampLabel.takePhoto).of(
-      context,
-    );
     return IconButton(
       onPressed: action,
-      tooltip: label,
+      tooltip: StampLabel.takePhoto.of(context),
       style: IconButton.styleFrom(
         fixedSize: const Size.square(70),
         foregroundColor: stampGreen,
@@ -539,8 +531,6 @@ class _StampEditorScreenState extends State<StampEditorScreen>
               dimension: 24,
               child: CircularProgressIndicator(strokeWidth: 2.5),
             )
-          : retake
-          ? const Icon(Icons.refresh_rounded, size: 31)
           : Builder(
               builder: (context) => DecoratedBox(
                 decoration: BoxDecoration(
@@ -552,6 +542,36 @@ class _StampEditorScreenState extends State<StampEditorScreen>
             ),
     );
   }
+
+  Widget _pressAction() => FilledButton(
+    onPressed: _busy ? null : (_cut ? _saveStamp : _cutStamp),
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(96, 52),
+      backgroundColor: stampGreen,
+      foregroundColor: stampPaper,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_saving || _press.isAnimating)
+          const Padding(
+            padding: EdgeInsets.only(right: 6),
+            child: SizedBox.square(
+              dimension: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        Flexible(
+          child: Text(
+            (_cut ? StampLabel.saveStamp : StampLabel.cutStamp).of(context),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _sideAction(StampLabel label, Widget icon, VoidCallback action) =>
       Center(
@@ -625,26 +645,21 @@ class _StampEditorScreenState extends State<StampEditorScreen>
                 _pickPhoto,
               ),
             ),
-            _shutter(),
+            if (_image == null)
+              _shutter()
+            else
+              Flexible(flex: 2, child: _pressAction()),
             Expanded(
               child: _image == null
                   ? const SizedBox.shrink()
                   : _sideAction(
-                      _cut ? StampLabel.saveStamp : StampLabel.cutStamp,
-                      _saving || _press.isAnimating
-                          ? const SizedBox.square(
-                              dimension: 23,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : Icon(
-                              _cut
-                                  ? Icons.bookmark_add_outlined
-                                  : Icons.content_cut_rounded,
-                              size: 24,
-                            ),
-                      _cut ? _saveStamp : _cutStamp,
+                      StampLabel.retake,
+                      const Icon(
+                        Icons.refresh_rounded,
+                        size: 24,
+                        color: stampGreen,
+                      ),
+                      _retake,
                     ),
             ),
           ],

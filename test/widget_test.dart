@@ -3,8 +3,50 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stampfold/main.dart';
 import 'package:stampfold/stamp_preview.dart';
+import 'package:stampfold/stamp_press.dart';
 
 void main() {
+  testWidgets('The press feeds the stamp toward the tray without resizing it', (
+    tester,
+  ) async {
+    const paper = ValueKey('paper-in-press');
+    final machine = find.byKey(paper);
+    final animation = AnimationController(
+      vsync: tester,
+      duration: const Duration(milliseconds: 820),
+    );
+    addTearDown(animation.dispose);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: SizedBox(
+            width: 280,
+            height: 430,
+            child: StampPress(
+              animation: animation,
+              aspectRatio: .8,
+              buildStamp: (_) => const SizedBox(key: paper),
+            ),
+          ),
+        ),
+      ),
+    );
+    final start = tester.getRect(machine);
+    animation.forward();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 310));
+    expect(tester.getRect(machine), start);
+    await tester.pump(const Duration(milliseconds: 510));
+    await tester.pumpAndSettle();
+    final end = tester.getRect(machine);
+    expect(end.top, greaterThan(start.top + 25));
+    expect(end.width, closeTo(start.width, .001));
+    expect(end.height, closeTo(start.height, .001));
+    expect(animation.isCompleted, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [
     const Size(320, 568),
     const Size(360, 640),
