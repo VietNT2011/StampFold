@@ -2,6 +2,13 @@
 
 A Flutter app for turning photos into stamps and arranging them in albums. The initial project opens to an empty album on Android and iOS and uses Flutter 3.50 with Dart 3.14.
 
+## Preview in Chrome
+
+```sh
+flutter pub get
+flutter run -d chrome
+```
+
 ## Run on Android
 
 Install the Flutter SDK and Android Studio. Start an emulator from Android Studio's Device Manager, or connect a phone with USB debugging enabled. Run these commands from the repository root.
