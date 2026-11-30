@@ -19,7 +19,11 @@ class StampFoldApp extends StatefulWidget {
 
 class _StampFoldAppState extends State<StampFoldApp> {
   static const _languageKey = 'language';
-  static const _locales = [Locale('en'), Locale('vi')];
+  static const _locales = [
+    Locale('en'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+    Locale('vi'),
+  ];
   Locale? _locale;
   int _selection = 0;
 
@@ -47,7 +51,11 @@ class _StampFoldAppState extends State<StampFoldApp> {
 
   Future<void> _selectLanguage(BuildContext context, String language) async {
     final selection = ++_selection;
-    setState(() => _locale = language.isEmpty ? null : Locale(language));
+    setState(() {
+      _locale = language.isEmpty
+          ? null
+          : _locales.firstWhere((locale) => locale.languageCode == language);
+    });
     try {
       final preferences = await openStampPreferences();
       await preferences.put(_languageKey, language);

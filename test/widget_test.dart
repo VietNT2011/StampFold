@@ -10,8 +10,10 @@ void main() {
     const Size(360, 640),
     const Size(390, 660),
     const Size(780, 375),
+    const Size(412, 730),
   ]) {
     final english = size.width == 390;
+    final chinese = size.width == 412;
     testWidgets('Keeps camera controls visible at ${size.width.toInt()} px', (
       tester,
     ) async {
@@ -26,7 +28,11 @@ void main() {
         );
       }
       tester.binding.platformDispatcher.localesTestValue = [
-        english ? const Locale('en') : const Locale('vi'),
+        english
+            ? const Locale('en')
+            : chinese
+            ? const Locale('zh', 'CN')
+            : const Locale('vi'),
       ];
       addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
 
@@ -45,7 +51,15 @@ void main() {
       await tester.pumpWidget(const StampFoldApp());
       expect(find.text('StampFold'), findsOneWidget);
       expect(cameraChecks, 0);
-      await tester.tap(find.text(english ? 'Create a stamp' : 'Tạo tem'));
+      await tester.tap(
+        find.text(
+          english
+              ? 'Create a stamp'
+              : chinese
+              ? '制作邮票'
+              : 'Tạo tem',
+        ),
+      );
       await tester.pump();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -54,15 +68,35 @@ void main() {
       expect(cameraChecks, greaterThan(0));
       expect(find.text('StampFold').hitTestable(), findsNothing);
       expect(
-        find.byTooltip(english ? 'Take photo' : 'Chụp ảnh').hitTestable(),
+        find
+            .byTooltip(
+              english
+                  ? 'Take photo'
+                  : chinese
+                  ? '拍照'
+                  : 'Chụp ảnh',
+            )
+            .hitTestable(),
         findsOneWidget,
       );
       final pickPhoto = find
-          .text(english ? 'Gallery' : 'Thư viện')
+          .text(
+            english
+                ? 'Gallery'
+                : chinese
+                ? '相册'
+                : 'Thư viện',
+          )
           .hitTestable();
       expect(pickPhoto, findsOneWidget);
       expect(
-        find.text(english ? 'No camera available.' : 'Không tìm thấy camera.'),
+        find.text(
+          english
+              ? 'No camera available.'
+              : chinese
+              ? '没有可用的相机。'
+              : 'Không tìm thấy camera.',
+        ),
         findsOneWidget,
       );
 
@@ -80,7 +114,15 @@ void main() {
         );
       }
 
-      await tester.tap(find.text(english ? 'Square' : 'Vuông'));
+      await tester.tap(
+        find.text(
+          english
+              ? 'Square'
+              : chinese
+              ? '方形'
+              : 'Vuông',
+        ),
+      );
       await tester.pump();
 
       expect(tester.getSize(preview).aspectRatio, closeTo(1, .01));

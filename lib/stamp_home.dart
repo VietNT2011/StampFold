@@ -28,14 +28,19 @@ class StampHomeScreen extends StatelessWidget {
         child: Text(StampLabel.deviceLanguage.of(context)),
       ),
       CheckedPopupMenuItem(
-        value: 'vi',
-        checked: language == 'vi',
-        child: const Text('Tiếng Việt'),
-      ),
-      CheckedPopupMenuItem(
         value: 'en',
         checked: language == 'en',
         child: const Text('English'),
+      ),
+      CheckedPopupMenuItem(
+        value: 'zh',
+        checked: language == 'zh',
+        child: const Text('简体中文'),
+      ),
+      CheckedPopupMenuItem(
+        value: 'vi',
+        checked: language == 'vi',
+        child: const Text('Tiếng Việt'),
       ),
     ],
   );
