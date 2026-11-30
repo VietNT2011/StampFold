@@ -1,6 +1,6 @@
 # StampFold
 
-A Flutter app for turning photos into stamps and arranging them in albums. The initial project opens to an empty album on Android and iOS and uses Flutter 3.50 with Dart 3.14.
+A Flutter app for turning photos into stamps and arranging them in albums. The photo editor opens JPG and PNG files, lets you position and zoom the photo, and previews the result in portrait or square frames. It uses Flutter 3.50 with Dart 3.14.
 
 ## Preview in Chrome
 
@@ -29,4 +29,4 @@ flutter analyze
 flutter test
 ```
 
-The widget test verifies that the app opens to the empty album. It runs without an emulator.
+The widget and crop tests run without an emulator.

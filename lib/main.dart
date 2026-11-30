@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'stamp_editor.dart';
+
 void main() => runApp(const StampFoldApp());
 
 class StampFoldApp extends StatelessWidget {
@@ -11,51 +13,17 @@ class StampFoldApp extends StatelessWidget {
 
     return MaterialApp(
       title: 'StampFold',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: colors,
         scaffoldBackgroundColor: const Color(0xFFFAF7EF),
-        appBarTheme: const AppBarTheme(
+        appBarTheme: const AppBarThemeData(
           backgroundColor: Color(0xFFFAF7EF),
           centerTitle: false,
+          scrolledUnderElevation: 0,
         ),
       ),
-      home: const _AlbumScreen(),
-    );
-  }
-}
-
-class _AlbumScreen extends StatelessWidget {
-  const _AlbumScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('StampFold')),
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.photo_album_outlined,
-                  size: 44,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Your album is empty.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      home: const StampEditorScreen(),
     );
   }
 }
