@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'stamp_books.dart';
 import 'stamp_editor.dart';
 import 'stamp_label.dart';
 import 'stamp_palette.dart';
@@ -41,6 +42,21 @@ class StampHomeScreen extends StatelessWidget {
           ),
         ),
         child: Text(StampLabel.createStamp.of(context)),
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton(
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const StampBooksScreen()),
+        ),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(51),
+          foregroundColor: stampInk,
+          side: const BorderSide(color: stampRule),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: Text(StampLabel.stampBooks.of(context)),
       ),
     ],
   );

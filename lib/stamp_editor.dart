@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'stamp_archive.dart';
+import 'stamp_books.dart';
 import 'stamp_camera.dart';
 import 'stamp_label.dart';
 import 'stamp_palette.dart';
@@ -34,7 +36,10 @@ class _StampEditorScreenState extends State<StampEditorScreen>
   bool _inForeground = false;
   bool _picking = false;
   bool _loading = false;
+  bool _saving = false;
   StampLabel? _error;
+
+  bool get _busy => _loading || _saving;
 
   @override
   void initState() {
@@ -85,7 +90,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
   }
 
   Future<void> _pickPhoto() async {
-    if (_loading) return;
+    if (_busy) return;
     _picking = true;
     await _openPhoto(() async {
       await _updateCamera();
@@ -160,6 +165,56 @@ class _StampEditorScreenState extends State<StampEditorScreen>
   void _resetCrop() {
     _focus = const Offset(.5, .5);
     _zoom = minimumZoom;
+  }
+
+  Future<void> _saveStamp() async {
+    if (_busy || _image == null) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final archive = await StampArchive.open();
+      if (!mounted) return;
+      final book = await chooseStampBook(context, archive);
+      if (!mounted || book == null) return;
+      final source = _image!.clone();
+      try {
+        final bytes = await renderStamp(
+          image: source,
+          frame: _frame,
+          focus: _focus,
+          zoom: _zoom,
+        );
+        await archive.saveStamp(book, bytes);
+      } finally {
+        source.dispose();
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(StampLabel.stampSaved.of(context)),
+            action: SnackBarAction(
+              label: StampLabel.openBook.of(context),
+              onPressed: () {
+                if (!mounted) return;
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        StampBookScreen(archive: archive, book: book),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+    } catch (_) {
+      if (mounted) setState(() => _error = StampLabel.saveError);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   void _retake() {
@@ -390,7 +445,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
 
   Widget _shutter() {
     final retake = _image != null;
-    final action = _loading
+    final action = _busy
         ? null
         : retake
         ? _retake
@@ -432,6 +487,30 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     );
   }
 
+  Widget _sideAction(StampLabel label, Widget icon, VoidCallback action) =>
+      Center(
+        child: TextButton(
+          onPressed: _busy ? null : action,
+          style: TextButton.styleFrom(
+            foregroundColor: stampInk,
+            minimumSize: const Size(48, 56),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+            textStyle: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(height: 4),
+              Text(label.of(context), textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      );
+
   Widget _controls() => Padding(
     padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
     child: Column(
@@ -466,40 +545,32 @@ class _StampEditorScreenState extends State<StampEditorScreen>
         Row(
           children: [
             Expanded(
-              child: Center(
-                child: TextButton(
-                  onPressed: _loading ? null : _pickPhoto,
-                  style: TextButton.styleFrom(
-                    foregroundColor: stampInk,
-                    minimumSize: const Size(48, 56),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 5,
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CustomPaint(
-                        size: Size.square(24),
-                        painter: _GalleryIconPainter(),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        StampLabel.gallery.of(context),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
+              child: _sideAction(
+                StampLabel.gallery,
+                const CustomPaint(
+                  size: Size.square(24),
+                  painter: _GalleryIconPainter(),
                 ),
+                _pickPhoto,
               ),
             ),
             _shutter(),
-            const Expanded(child: SizedBox.shrink()),
+            Expanded(
+              child: _image == null
+                  ? const SizedBox.shrink()
+                  : _sideAction(
+                      StampLabel.saveStamp,
+                      _saving
+                          ? const SizedBox.square(
+                              dimension: 23,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                              ),
+                            )
+                          : const Icon(Icons.bookmark_add_outlined, size: 24),
+                      _saveStamp,
+                    ),
+            ),
           ],
         ),
         if (_error case final message?)
@@ -538,7 +609,10 @@ class _StampEditorScreenState extends State<StampEditorScreen>
                   children: [
                     Expanded(child: _artboard()),
                     const SizedBox(width: 16),
-                    SizedBox(width: 250, child: _controls()),
+                    SizedBox(
+                      width: 260,
+                      child: SingleChildScrollView(child: _controls()),
+                    ),
                   ],
                 );
               }

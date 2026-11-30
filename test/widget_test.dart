@@ -6,6 +6,7 @@ import 'package:stampfold/stamp_preview.dart';
 
 void main() {
   for (final size in [
+    const Size(320, 568),
     const Size(360, 640),
     const Size(390, 660),
     const Size(780, 375),
@@ -18,6 +19,12 @@ void main() {
       tester.view.physicalSize = size;
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
+      if (size.width == 320) {
+        tester.binding.platformDispatcher.textScaleFactorTestValue = 1.35;
+        addTearDown(
+          tester.binding.platformDispatcher.clearTextScaleFactorTestValue,
+        );
+      }
       tester.binding.platformDispatcher.localesTestValue = [
         english ? const Locale('en') : const Locale('vi'),
       ];

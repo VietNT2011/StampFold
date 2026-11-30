@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -48,6 +49,39 @@ Rect visiblePhoto(Size photo, Size window, Offset focus, double zoom) {
     width: width,
     height: height,
   );
+}
+
+Future<Uint8List> renderStamp({
+  required ui.Image image,
+  required StampFrame frame,
+  required Offset focus,
+  required double zoom,
+}) async {
+  const longestSide = 1080;
+  final ratio = frame.aspectRatio;
+  final width = ratio >= 1 ? longestSide : (longestSide * ratio).round();
+  final height = ratio <= 1 ? longestSide : (longestSide / ratio).round();
+  final recorder = ui.PictureRecorder();
+  StampPreviewPainter(
+    image: image,
+    focus: focus,
+    zoom: zoom,
+    frame: frame,
+    withShadow: false,
+  ).paint(Canvas(recorder), Size(width.toDouble(), height.toDouble()));
+  final picture = recorder.endRecording();
+  try {
+    final stamp = await picture.toImage(width, height);
+    try {
+      final png = await stamp.toByteData(format: ui.ImageByteFormat.png);
+      if (png == null) throw StateError('Could not encode stamp');
+      return png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+    } finally {
+      stamp.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
 }
 
 class StampPreviewPainter extends CustomPainter {
