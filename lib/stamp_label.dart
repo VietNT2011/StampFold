@@ -23,6 +23,7 @@ enum StampLabel {
   createBook('Create book', 'Tạo sổ'),
   cancel('Cancel', 'Hủy'),
   saveStamp('Save stamp', 'Lưu tem'),
+  cutStamp('Cut stamp', 'Cắt tem'),
   saveToBook('Save to a book', 'Lưu vào sổ'),
   stampSaved('Stamp saved.', 'Đã lưu tem.'),
   openBook('Open book', 'Mở sổ'),

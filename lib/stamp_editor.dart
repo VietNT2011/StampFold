@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +12,7 @@ import 'stamp_books.dart';
 import 'stamp_camera.dart';
 import 'stamp_label.dart';
 import 'stamp_palette.dart';
+import 'stamp_press.dart';
 import 'stamp_preview.dart';
 
 const _photoSizeLimit = 24 * 1024 * 1024;
@@ -24,9 +26,13 @@ class StampEditorScreen extends StatefulWidget {
 }
 
 class _StampEditorScreenState extends State<StampEditorScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final _picker = ImagePicker();
   final _camera = StampCamera();
+  late final _press = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 820),
+  );
   StampFrame _frame = StampFrame.portrait;
   ui.Image? _image;
   DateTime? _createdAt;
@@ -38,9 +44,10 @@ class _StampEditorScreenState extends State<StampEditorScreen>
   bool _picking = false;
   bool _loading = false;
   bool _saving = false;
+  bool _cut = false;
   StampLabel? _error;
 
-  bool get _busy => _loading || _saving;
+  bool get _busy => _loading || _saving || _press.isAnimating;
 
   @override
   void initState() {
@@ -75,6 +82,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     WidgetsBinding.instance.removeObserver(this);
     _camera.removeListener(_cameraChanged);
     _camera.dispose();
+    _press.dispose();
     _image?.dispose();
     super.dispose();
   }
@@ -168,10 +176,37 @@ class _StampEditorScreenState extends State<StampEditorScreen>
   void _resetCrop() {
     _focus = const Offset(.5, .5);
     _zoom = minimumZoom;
+    _resetCut();
+  }
+
+  void _resetCut() {
+    if (!_cut) return;
+    _cut = false;
+    _press.reset();
+  }
+
+  Future<void> _cutStamp() async {
+    if (_busy || _cut || _image == null) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() {
+        _press.value = 1;
+        _cut = true;
+      });
+      return;
+    }
+    unawaited(HapticFeedback.mediumImpact());
+    final finished = _press.forward(from: 0).orCancel;
+    setState(() {});
+    try {
+      await finished;
+      if (mounted) setState(() => _cut = true);
+    } on TickerCanceled {
+      // Leaving the editor may dispose the press while it is moving.
+    }
   }
 
   Future<void> _saveStamp() async {
-    if (_busy || _image == null) return;
+    if (_busy || !_cut || _image == null) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -277,31 +312,46 @@ class _StampEditorScreenState extends State<StampEditorScreen>
       label: StampLabel.stampPreview.of(context),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onScaleStart: (details) {
-          _gestureZoom = _zoom;
-          final crop = visiblePhoto(photoSize, window.size, _focus, _zoom);
-          final pointer = _inWindow(details.localFocalPoint, window);
-          _gestureAnchor =
-              crop.topLeft +
-              Offset(pointer.dx * crop.width, pointer.dy * crop.height);
-        },
-        onScaleUpdate: (details) {
-          final zoom = (_gestureZoom * details.scale)
-              .clamp(minimumZoom, maximumZoom)
-              .toDouble();
-          final crop = visiblePhoto(photoSize, window.size, _focus, zoom);
-          final pointer = _inWindow(details.localFocalPoint, window);
-          final focus =
-              _gestureAnchor +
-              Offset(
-                (.5 - pointer.dx) * crop.width,
-                (.5 - pointer.dy) * crop.height,
-              );
-          setState(() {
-            _zoom = zoom;
-            _focus = visiblePhoto(photoSize, window.size, focus, zoom).center;
-          });
-        },
+        onScaleStart: _busy
+            ? null
+            : (details) {
+                _gestureZoom = _zoom;
+                final crop = visiblePhoto(
+                  photoSize,
+                  window.size,
+                  _focus,
+                  _zoom,
+                );
+                final pointer = _inWindow(details.localFocalPoint, window);
+                _gestureAnchor =
+                    crop.topLeft +
+                    Offset(pointer.dx * crop.width, pointer.dy * crop.height);
+              },
+        onScaleUpdate: _busy
+            ? null
+            : (details) {
+                final zoom = (_gestureZoom * details.scale)
+                    .clamp(minimumZoom, maximumZoom)
+                    .toDouble();
+                final crop = visiblePhoto(photoSize, window.size, _focus, zoom);
+                final pointer = _inWindow(details.localFocalPoint, window);
+                final focus =
+                    _gestureAnchor +
+                    Offset(
+                      (.5 - pointer.dx) * crop.width,
+                      (.5 - pointer.dy) * crop.height,
+                    );
+                setState(() {
+                  _zoom = zoom;
+                  _focus = visiblePhoto(
+                    photoSize,
+                    window.size,
+                    focus,
+                    zoom,
+                  ).center;
+                  _resetCut();
+                });
+              },
         child: MouseRegion(
           cursor: SystemMouseCursors.grab,
           child: RepaintBoundary(child: stamp),
@@ -360,23 +410,29 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     ),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(28),
-      child: CustomPaint(
-        painter: const _PostcardPainter(),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final ratio = _frame.aspectRatio;
-            final height = math.min(
-              440.0,
-              math.min(
-                constraints.maxHeight - 40,
-                (constraints.maxWidth - 42) / ratio,
+      child: _image != null
+          ? StampPress(
+              animation: _press,
+              aspectRatio: _frame.aspectRatio,
+              buildStamp: _stamp,
+            )
+          : CustomPaint(
+              painter: const _PostcardPainter(),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final ratio = _frame.aspectRatio;
+                  final height = math.min(
+                    440.0,
+                    math.min(
+                      constraints.maxHeight - 40,
+                      (constraints.maxWidth - 42) / ratio,
+                    ),
+                  );
+                  if (height <= 0) return const SizedBox.shrink();
+                  return Center(child: _stamp(Size(height * ratio, height)));
+                },
               ),
-            );
-            if (height <= 0) return const SizedBox.shrink();
-            return Center(child: _stamp(Size(height * ratio, height)));
-          },
-        ),
-      ),
+            ),
     ),
   );
 
@@ -386,7 +442,13 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     return Semantics(
       selected: selected,
       child: TextButton(
-        onPressed: () => setState(() => _frame = frame),
+        onPressed: _busy
+            ? null
+            : () => setState(() {
+                if (_frame == frame) return;
+                _frame = frame;
+                _resetCut();
+              }),
         style: TextButton.styleFrom(
           foregroundColor: stampInk,
           backgroundColor: selected ? stampLeaf : stampPaper,
@@ -535,12 +597,17 @@ class _StampEditorScreenState extends State<StampEditorScreen>
                   value: _zoom,
                   semanticFormatterCallback: (value) =>
                       '${value.toStringAsFixed(1)}×',
-                  onChanged: (value) => setState(() => _zoom = value),
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() {
+                          _zoom = value;
+                          _resetCut();
+                        }),
                 ),
               ),
               IconButton(
                 tooltip: StampLabel.resetCrop.of(context),
-                onPressed: () => setState(_resetCrop),
+                onPressed: _busy ? null : () => setState(_resetCrop),
                 icon: const Icon(Icons.restart_alt_rounded, size: 21),
               ),
             ],
@@ -563,16 +630,21 @@ class _StampEditorScreenState extends State<StampEditorScreen>
               child: _image == null
                   ? const SizedBox.shrink()
                   : _sideAction(
-                      StampLabel.saveStamp,
-                      _saving
+                      _cut ? StampLabel.saveStamp : StampLabel.cutStamp,
+                      _saving || _press.isAnimating
                           ? const SizedBox.square(
                               dimension: 23,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.5,
                               ),
                             )
-                          : const Icon(Icons.bookmark_add_outlined, size: 24),
-                      _saveStamp,
+                          : Icon(
+                              _cut
+                                  ? Icons.bookmark_add_outlined
+                                  : Icons.content_cut_rounded,
+                              size: 24,
+                            ),
+                      _cut ? _saveStamp : _cutStamp,
                     ),
             ),
           ],
