@@ -16,6 +16,7 @@ class StampFoldApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: colors,
+        fontFamily: 'Be Vietnam Pro',
         scaffoldBackgroundColor: const Color(0xFFFAF7EF),
         appBarTheme: const AppBarThemeData(
           backgroundColor: Color(0xFFFAF7EF),

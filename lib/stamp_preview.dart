@@ -69,17 +69,25 @@ class StampPreviewPainter extends CustomPainter {
         ..addRRect(RRect.fromRectAndRadius(bounds, Radius.circular(radius))),
       perforations,
     );
-    canvas.drawShadow(edge, const Color(0x5B294139), 7, false);
-    canvas.drawPath(edge, Paint()..color = const Color(0xFFFFFCF2));
+    canvas.drawShadow(edge, const Color(0xB91A211A), 10, false);
+    canvas.drawPath(
+      edge,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          bounds.topLeft,
+          bounds.bottomRight,
+          const [Color(0xFFFFFCF4), Color(0xFFF0E3CC)],
+        ),
+    );
 
     final window = stampWindow(size);
     final sourceImage = image;
     if (sourceImage == null) {
-      canvas.drawRect(window, Paint()..color = const Color(0xFFE3E8DB));
+      canvas.drawRect(window, Paint()..color = const Color(0xFFF0E6D4));
       canvas.drawRect(
         window,
         Paint()
-          ..color = const Color(0xFF99AA94)
+          ..color = const Color(0xFFD0BEA4)
           ..strokeWidth = 1
           ..style = PaintingStyle.stroke,
       );

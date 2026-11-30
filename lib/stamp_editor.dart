@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'stamp_preview.dart';
 
 const _ink = Color(0xFF223D31);
-const _board = Color(0xFFDEE6D8);
+const _rust = Color(0xFF943F2B);
+const _paper = Color(0xFFFFFCF4);
+const _rule = Color(0xFFE6DBCC);
 const _photoSizeLimit = 24 * 1024 * 1024;
 const _previewImageEdge = 1600;
 
@@ -116,306 +118,122 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
 
   Widget _artboard() => DecoratedBox(
     decoration: BoxDecoration(
-      color: _board,
-      border: Border.all(color: const Color(0xFFC9D4C5)),
-      borderRadius: BorderRadius.circular(22),
+      gradient: const RadialGradient(
+        center: Alignment(-.22, -.35),
+        radius: 1.15,
+        colors: [Color(0xFF42604C), Color(0xFF1D342A)],
+      ),
+      border: Border.all(color: const Color(0xFF1A3026)),
+      borderRadius: BorderRadius.circular(26),
     ),
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final ratio = _frame.aspectRatio;
-        final height = math.min(
-          400.0,
-          math.min(
-            constraints.maxHeight - 48,
-            (constraints.maxWidth - 48) / ratio,
-          ),
-        );
-        if (height <= 0) return const SizedBox.shrink();
-        final size = Size(height * ratio, height);
-        final window = stampWindow(size);
-        final image = _image;
-        final photoSize = image == null
-            ? null
-            : Size(image.width.toDouble(), image.height.toDouble());
-
-        return Center(
-          child: Semantics(
-            image: true,
-            label: image == null
-                ? 'Khung tem trống'
-                : 'Tem xem trước từ ảnh đã chọn',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onScaleStart: photoSize == null
-                  ? null
-                  : (details) {
-                      _gestureZoom = _zoom;
-                      final crop = visiblePhoto(
-                        photoSize,
-                        window.size,
-                        _focus,
-                        _zoom,
-                      );
-                      final pointer = _inWindow(
-                        details.localFocalPoint,
-                        window,
-                      );
-                      _gestureAnchor =
-                          crop.topLeft +
-                          Offset(
-                            pointer.dx * crop.width,
-                            pointer.dy * crop.height,
-                          );
-                    },
-              onScaleUpdate: photoSize == null
-                  ? null
-                  : (details) {
-                      final zoom = (_gestureZoom * details.scale)
-                          .clamp(minimumZoom, maximumZoom)
-                          .toDouble();
-                      final crop = visiblePhoto(
-                        photoSize,
-                        window.size,
-                        _focus,
-                        zoom,
-                      );
-                      final pointer = _inWindow(
-                        details.localFocalPoint,
-                        window,
-                      );
-                      final focus =
-                          _gestureAnchor +
-                          Offset(
-                            (.5 - pointer.dx) * crop.width,
-                            (.5 - pointer.dy) * crop.height,
-                          );
-                      setState(() {
-                        _zoom = zoom;
-                        _focus = visiblePhoto(
-                          photoSize,
-                          window.size,
-                          focus,
-                          zoom,
-                        ).center;
-                      });
-                    },
-              child: MouseRegion(
-                cursor: image == null
-                    ? MouseCursor.defer
-                    : SystemMouseCursors.grab,
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    size: size,
-                    painter: StampPreviewPainter(
-                      image: image,
-                      focus: _focus,
-                      zoom: _zoom,
-                    ),
-                    child: image == null
-                        ? SizedBox.fromSize(
-                            size: size,
-                            child: Center(
-                              child: Icon(
-                                Icons.add_photo_alternate_outlined,
-                                color: _ink,
-                                size: math.min(44, height / 4),
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    ),
-  );
-
-  Widget _introduction() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const Text(
-        'Tạo tem ảnh',
-        style: TextStyle(
-          fontFamily: 'serif',
-          fontSize: 36,
-          height: 1.16,
-          letterSpacing: -1.1,
-          color: _ink,
-        ),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        _image == null
-            ? 'Chọn ảnh JPG hoặc PNG từ máy.'
-            : 'Kéo ảnh trong khung để căn lại.',
-      ),
-      const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: _loading
-            ? null
-            : () => _openPhoto(
-                () => _picker.pickImage(
-                  source: ImageSource.gallery,
-                  requestFullMetadata: false,
-                ),
-              ),
-        icon: const Icon(Icons.add_photo_alternate_outlined, size: 19),
-        label: Text(
-          _loading
-              ? 'Đang mở ảnh…'
-              : _image == null
-              ? 'Tạo tem'
-              : 'Đổi ảnh',
-        ),
-      ),
-      if (_error case final error?)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              error,
-              style: const TextStyle(color: Color(0xFF963E2A)),
-            ),
-          ),
-        ),
-    ],
-  );
-
-  Widget _controls() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const Text(
-        'Khung tem',
-        style: TextStyle(fontWeight: FontWeight.w700, color: _ink),
-      ),
-      const SizedBox(height: 7),
-      SegmentedButton<StampFrame>(
-        segments: const [
-          ButtonSegment(
-            value: StampFrame.portrait,
-            label: Text('Dọc'),
-            icon: Icon(Icons.crop_portrait, size: 17),
-          ),
-          ButtonSegment(
-            value: StampFrame.square,
-            label: Text('Vuông'),
-            icon: Icon(Icons.crop_square, size: 17),
-          ),
-        ],
-        showSelectedIcon: false,
-        selected: {_frame},
-        onSelectionChanged: (selection) =>
-            setState(() => _frame = selection.single),
-      ),
-      if (_image != null)
-        Row(
-          children: [
-            const Text('Zoom'),
-            Expanded(
-              child: Slider(
-                min: minimumZoom,
-                max: maximumZoom,
-                value: _zoom,
-                semanticFormatterCallback: (value) =>
-                    '${value.toStringAsFixed(1)} lần',
-                onChanged: (value) => setState(() => _zoom = value),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Đặt lại vùng cắt',
-              onPressed: () => setState(() {
-                _focus = const Offset(.5, .5);
-                _zoom = minimumZoom;
-              }),
-              icon: const Icon(Icons.replay, size: 20),
-            ),
-          ],
-        ),
-    ],
-  );
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Row(
-        children: [
-          Icon(Icons.local_post_office_outlined, color: _ink, size: 23),
-          SizedBox(width: 8),
-          Text(
-            'StampFold',
-            style: TextStyle(fontWeight: FontWeight.w700, color: _ink),
-          ),
-        ],
-      ),
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1, color: Color(0xFFD9DED0)),
-      ),
-    ),
-    body: SafeArea(
-      top: false,
+    child: CustomPaint(
+      painter: const _PaperGridPainter(),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 720;
-          final panel = Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _introduction(),
-              SizedBox(height: wide ? 32 : 12),
-              _controls(),
-            ],
+          final ratio = _frame.aspectRatio;
+          final height = math.min(
+            400.0,
+            math.min(
+              constraints.maxHeight - 48,
+              (constraints.maxWidth - 48) / ratio,
+            ),
           );
-          if (!wide &&
-              constraints.maxHeight >= 460 &&
-              MediaQuery.textScalerOf(context).scale(16) <= 20) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  panel,
-                  const SizedBox(height: 16),
-                  Expanded(child: _artboard()),
-                ],
-              ),
-            );
-          }
+          if (height <= 0) return const SizedBox.shrink();
+          final size = Size(height * ratio, height);
+          final window = stampWindow(size);
+          final image = _image;
+          final photoSize = image == null
+              ? null
+              : Size(image.width.toDouble(), image.height.toDouble());
+
           return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1080),
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(wide ? 28 : 16),
-                child: wide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: (constraints.maxHeight - 56)
-                                  .clamp(220.0, 510.0)
-                                  .toDouble(),
-                              child: _artboard(),
-                            ),
-                          ),
-                          const SizedBox(width: 36),
-                          SizedBox(width: 255, child: panel),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          panel,
-                          const SizedBox(height: 16),
-                          SizedBox(height: 280, child: _artboard()),
-                        ],
+            child: Semantics(
+              image: true,
+              label: image == null
+                  ? 'Khung tem trống'
+                  : 'Tem xem trước từ ảnh đã chọn',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onScaleStart: photoSize == null
+                    ? null
+                    : (details) {
+                        _gestureZoom = _zoom;
+                        final crop = visiblePhoto(
+                          photoSize,
+                          window.size,
+                          _focus,
+                          _zoom,
+                        );
+                        final pointer = _inWindow(
+                          details.localFocalPoint,
+                          window,
+                        );
+                        _gestureAnchor =
+                            crop.topLeft +
+                            Offset(
+                              pointer.dx * crop.width,
+                              pointer.dy * crop.height,
+                            );
+                      },
+                onScaleUpdate: photoSize == null
+                    ? null
+                    : (details) {
+                        final zoom = (_gestureZoom * details.scale)
+                            .clamp(minimumZoom, maximumZoom)
+                            .toDouble();
+                        final crop = visiblePhoto(
+                          photoSize,
+                          window.size,
+                          _focus,
+                          zoom,
+                        );
+                        final pointer = _inWindow(
+                          details.localFocalPoint,
+                          window,
+                        );
+                        final focus =
+                            _gestureAnchor +
+                            Offset(
+                              (.5 - pointer.dx) * crop.width,
+                              (.5 - pointer.dy) * crop.height,
+                            );
+                        setState(() {
+                          _zoom = zoom;
+                          _focus = visiblePhoto(
+                            photoSize,
+                            window.size,
+                            focus,
+                            zoom,
+                          ).center;
+                        });
+                      },
+                child: MouseRegion(
+                  cursor: image == null
+                      ? MouseCursor.defer
+                      : SystemMouseCursors.grab,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: size,
+                      painter: StampPreviewPainter(
+                        image: image,
+                        focus: _focus,
+                        zoom: _zoom,
                       ),
+                      child: image == null
+                          ? SizedBox.fromSize(
+                              size: size,
+                              child: Center(
+                                child: Icon(
+                                  Icons.add_photo_alternate_outlined,
+                                  color: _rust,
+                                  size: math.min(44, height / 4),
+                                ),
+                              ),
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
               ),
             ),
           );
@@ -423,4 +241,296 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
       ),
     ),
   );
+
+  Widget _heading(bool wide) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        'Tạo tem ảnh',
+        style: TextStyle(
+          fontFamily: 'Fraunces',
+          fontSize: wide ? 52 : 39,
+          fontWeight: FontWeight.w600,
+          height: 1.04,
+          letterSpacing: -1.5,
+          color: _ink,
+        ),
+      ),
+      const SizedBox(height: 7),
+      Text(
+        _image == null
+            ? 'Chọn một ảnh JPG hoặc PNG.'
+            : 'Kéo ảnh trong khung để căn lại.',
+        style: const TextStyle(fontSize: 13, color: Color(0xFF59675C)),
+      ),
+    ],
+  );
+
+  Widget _frameButton(StampFrame frame, String label, IconData icon) {
+    final selected = _frame == frame;
+    return Semantics(
+      selected: selected,
+      child: OutlinedButton.icon(
+        onPressed: () => setState(() => _frame = frame),
+        icon: Icon(icon, size: 19),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: selected ? _rust : _ink,
+          backgroundColor: selected ? const Color(0xFFF2DFD2) : _paper,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          side: BorderSide(color: selected ? _rust : _rule),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tools({bool sidebar = false}) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: _paper,
+      border: sidebar
+          ? Border.all(color: _rule)
+          : const Border(top: BorderSide(color: _rule)),
+      borderRadius: sidebar ? BorderRadius.circular(22) : null,
+    ),
+    child: Padding(
+      padding: sidebar
+          ? const EdgeInsets.all(22)
+          : const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Khung tem',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: _ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _frameButton(
+                  StampFrame.portrait,
+                  'Dọc',
+                  Icons.crop_portrait,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: _frameButton(
+                  StampFrame.square,
+                  'Vuông',
+                  Icons.crop_square,
+                ),
+              ),
+            ],
+          ),
+          if (_image != null)
+            Row(
+              children: [
+                const Text('Zoom', style: TextStyle(fontSize: 13, color: _ink)),
+                Expanded(
+                  child: Slider(
+                    min: minimumZoom,
+                    max: maximumZoom,
+                    value: _zoom,
+                    activeColor: _ink,
+                    semanticFormatterCallback: (value) =>
+                        '${value.toStringAsFixed(1)} lần',
+                    onChanged: (value) => setState(() => _zoom = value),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Đặt lại vùng cắt',
+                  onPressed: () => setState(() {
+                    _focus = const Offset(.5, .5);
+                    _zoom = minimumZoom;
+                  }),
+                  icon: const Icon(Icons.replay, size: 21),
+                ),
+              ],
+            ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _loading
+                ? null
+                : () => _openPhoto(
+                    () => _picker.pickImage(
+                      source: ImageSource.gallery,
+                      requestFullMetadata: false,
+                    ),
+                  ),
+            icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
+            label: Text(
+              _loading
+                  ? 'Đang mở ảnh…'
+                  : _image == null
+                  ? 'Chọn ảnh'
+                  : 'Đổi ảnh',
+            ),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 52),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15),
+              ),
+              backgroundColor: _rust,
+              foregroundColor: _paper,
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (_error case final message?)
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  style: const TextStyle(fontSize: 13, color: _rust),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      toolbarHeight: 53,
+      titleSpacing: 18,
+      title: Row(
+        children: [
+          Container(
+            width: 31,
+            height: 31,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF2DFD2),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: const Icon(
+              Icons.local_post_office_outlined,
+              color: _rust,
+              size: 19,
+            ),
+          ),
+          const SizedBox(width: 9),
+          const Text(
+            'StampFold',
+            style: TextStyle(
+              fontFamily: 'Fraunces',
+              fontSize: 23,
+              fontWeight: FontWeight.w600,
+              color: _ink,
+            ),
+          ),
+        ],
+      ),
+      bottom: const PreferredSize(
+        preferredSize: Size.fromHeight(1),
+        child: Divider(height: 1, color: _rule),
+      ),
+    ),
+    body: SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 760) {
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1112),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _heading(true),
+                      const SizedBox(height: 22),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: SizedBox(
+                              height: (constraints.maxHeight - 158)
+                                  .clamp(295.0, 590.0)
+                                  .toDouble(),
+                              child: _artboard(),
+                            ),
+                          ),
+                          const SizedBox(width: 22),
+                          SizedBox(width: 288, child: _tools(sidebar: true)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+
+          final heading = Padding(
+            padding: const EdgeInsets.fromLTRB(18, 15, 18, 13),
+            child: _heading(false),
+          );
+          final board = Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 13),
+            child: _artboard(),
+          );
+          final scrollable =
+              constraints.maxHeight < 492 ||
+              MediaQuery.textScalerOf(context).scale(16) > 20;
+          if (scrollable) {
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  heading,
+                  SizedBox(height: 270, child: board),
+                  _tools(),
+                ],
+              ),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              heading,
+              Expanded(child: board),
+              _tools(),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class _PaperGridPainter extends CustomPainter {
+  const _PaperGridPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ink = Paint()..color = const Color(0x48E4DACC);
+    const spacing = 21.0;
+    for (var y = spacing; y < size.height - 12; y += spacing) {
+      for (var x = spacing; x < size.width - 12; x += spacing) {
+        canvas.drawCircle(Offset(x, y), .65, ink);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PaperGridPainter oldDelegate) => false;
 }
