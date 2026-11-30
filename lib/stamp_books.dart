@@ -101,7 +101,7 @@ class _StampBookScreenState extends State<StampBookScreen> {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) =>
-            _ArchivedStampScreen(archive: widget.archive, stamp: stamp),
+            ArchivedStampScreen(archive: widget.archive, stamp: stamp),
       ),
     );
     if (mounted && changed == true) setState(() {});
@@ -129,40 +129,14 @@ class _StampBookScreenState extends State<StampBookScreen> {
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 940),
-                  child: GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 205,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                        ),
-                    itemCount: stamps.length,
-                    itemBuilder: (context, index) {
-                      final stamp = stamps[index];
-                      return Material(
-                        color: const Color(0xFFF3EAD9),
-                        borderRadius: BorderRadius.circular(18),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => _openStamp(stamp),
-                          child: Semantics(
-                            label: MaterialLocalizations.of(context)
-                                .formatMediumDate(stamp.savedAt),
-                            image: true,
-                            child: Padding(
-                              padding: const EdgeInsets.all(13),
-                              child: _StampImage(
-                                key: ValueKey(stamp.id),
-                                archive: widget.archive,
-                                stamp: stamp,
-                                thumbnail: true,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+                  child: CustomScrollView(
+                    slivers: [
+                      StampGridSliver(
+                        archive: widget.archive,
+                        stamps: stamps,
+                        onOpen: _openStamp,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -171,17 +145,72 @@ class _StampBookScreenState extends State<StampBookScreen> {
   }
 }
 
-class _ArchivedStampScreen extends StatefulWidget {
-  const _ArchivedStampScreen({required this.archive, required this.stamp});
+class StampGridSliver extends StatelessWidget {
+  const StampGridSliver({
+    super.key,
+    required this.archive,
+    required this.stamps,
+    required this.onOpen,
+  });
+
+  final StampArchive archive;
+  final List<ArchivedStamp> stamps;
+  final ValueChanged<ArchivedStamp> onOpen;
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+    sliver: SliverGrid.builder(
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 205,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+      ),
+      itemCount: stamps.length,
+      itemBuilder: (context, index) {
+        final stamp = stamps[index];
+        return Material(
+          key: ValueKey(stamp.id),
+          color: const Color(0xFFF3EAD9),
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onOpen(stamp),
+            child: Semantics(
+              label: MaterialLocalizations.of(context)
+                  .formatMediumDate(stamp.createdAt),
+              image: true,
+              child: Padding(
+                padding: const EdgeInsets.all(13),
+                child: _StampImage(
+                  archive: archive,
+                  stamp: stamp,
+                  thumbnail: true,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class ArchivedStampScreen extends StatefulWidget {
+  const ArchivedStampScreen({
+    super.key,
+    required this.archive,
+    required this.stamp,
+  });
 
   final StampArchive archive;
   final ArchivedStamp stamp;
 
   @override
-  State<_ArchivedStampScreen> createState() => _ArchivedStampScreenState();
+  State<ArchivedStampScreen> createState() => _ArchivedStampScreenState();
 }
 
-class _ArchivedStampScreenState extends State<_ArchivedStampScreen> {
+class _ArchivedStampScreenState extends State<ArchivedStampScreen> {
   bool _deleting = false;
 
   Future<void> _delete() async {
@@ -216,7 +245,8 @@ class _ArchivedStampScreenState extends State<_ArchivedStampScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: _bookBar(
-      MaterialLocalizations.of(context).formatMediumDate(widget.stamp.savedAt),
+      MaterialLocalizations.of(context)
+          .formatMediumDate(widget.stamp.createdAt),
       actions: [
         IconButton(
           tooltip: StampLabel.deleteStamp.of(context),

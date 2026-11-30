@@ -13,6 +13,10 @@ enum StampLabel {
   ),
   createStamp('Create a stamp', 'Tạo tem'),
   stampBooks('Stamp books', 'Sổ tem'),
+  calendar('Calendar', 'Lịch tem'),
+  emptyDay('No stamps on this day.', 'Ngày này chưa có tem.'),
+  today('Today', 'Hôm nay'),
+  calendarError('Could not open the calendar.', 'Không mở được lịch tem.'),
   defaultBook('Everyday moments', 'Khoảnh khắc hằng ngày'),
   newBook('New book', 'Sổ mới'),
   bookName('Book name', 'Tên sổ'),
@@ -69,4 +73,9 @@ enum StampLabel {
       Localizations.localeOf(context).languageCode == 'vi'
       ? vietnamese
       : english;
+}
+
+String stampCount(BuildContext context, int count) {
+  if (Localizations.localeOf(context).languageCode == 'vi') return '$count tem';
+  return count == 1 ? '1 stamp' : '$count stamps';
 }

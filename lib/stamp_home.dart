@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'stamp_books.dart';
+import 'stamp_calendar.dart';
 import 'stamp_editor.dart';
 import 'stamp_label.dart';
 import 'stamp_palette.dart';
@@ -81,21 +82,45 @@ class StampHomeScreen extends StatelessWidget {
         child: Text(StampLabel.createStamp.of(context)),
       ),
       const SizedBox(height: 10),
-      OutlinedButton(
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const StampBooksScreen()),
-        ),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(51),
-          foregroundColor: stampInk,
-          side: const BorderSide(color: stampRule),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _secondaryAction(
+              context,
+              StampLabel.stampBooks,
+              const StampBooksScreen(),
+            ),
           ),
-        ),
-        child: Text(StampLabel.stampBooks.of(context)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _secondaryAction(
+              context,
+              StampLabel.calendar,
+              const StampCalendarScreen(),
+            ),
+          ),
+        ],
       ),
     ],
+  );
+
+  Widget _secondaryAction(
+    BuildContext context,
+    StampLabel label,
+    Widget screen,
+  ) => OutlinedButton(
+    onPressed: () =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => screen)),
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(51),
+      foregroundColor: stampInk,
+      side: const BorderSide(color: stampRule),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    child: Text(label.of(context), textAlign: TextAlign.center),
   );
 
   @override

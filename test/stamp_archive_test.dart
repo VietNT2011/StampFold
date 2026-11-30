@@ -24,17 +24,30 @@ void main() {
 
     var archive = await open();
     final book = await archive.createBook('  Weekend  ');
+    final everyday = archive.books.first;
     final png = Uint8List.fromList([13, 34, 55, 89]);
+    final morning = DateTime(2025, 9, 18, 8);
+    final evening = DateTime(2025, 9, 18, 21);
+    await archive.saveStamp(everyday, png, createdAt: morning);
+    await archive.saveStamp(book, png, createdAt: evening);
     await archive.saveStamp(book, png);
     await Hive.close();
 
     archive = await open();
     expect(archive.books.last.name, 'Weekend');
-    expect(archive.stampsIn(archive.books.first), isEmpty);
-    final stamp = archive.stampsIn(archive.books.last).single;
+    expect(archive.stampsIn(archive.books.first).single.createdAt, morning);
+    final byDay = archive.stampsByDay();
+    expect(byDay[DateTime(2025, 9, 18)]!.map((stamp) => stamp.createdAt), [
+      evening,
+      morning,
+    ]);
+    final stamps = archive.stampsIn(archive.books.last);
+    expect(stamps, hasLength(2));
+    final stamp = stamps.firstWhere((stamp) => stamp.createdAt == evening);
     expect(await archive.readStamp(stamp), png);
     await archive.removeStamp(stamp);
-    expect(archive.stampsIn(book), isEmpty);
+    expect(archive.stampsIn(book), hasLength(1));
+    expect(archive.stampsByDay()[DateTime(2025, 9, 18)], hasLength(1));
   });
 
   test(

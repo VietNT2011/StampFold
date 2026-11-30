@@ -29,6 +29,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
   final _camera = StampCamera();
   StampFrame _frame = StampFrame.portrait;
   ui.Image? _image;
+  DateTime? _createdAt;
   Offset _focus = const Offset(.5, .5);
   Offset _gestureAnchor = Offset.zero;
   double _zoom = minimumZoom;
@@ -117,6 +118,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     try {
       final file = await open();
       if (file == null || !mounted) return;
+      final createdAt = DateTime.now();
       if (await file.length() > _photoSizeLimit) {
         if (mounted) setState(() => _error = StampLabel.photoTooLarge);
         return;
@@ -129,6 +131,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
       final previous = _image;
       setState(() {
         _image = photo;
+        _createdAt = createdAt;
         _resetCrop();
       });
       previous?.dispose();
@@ -186,7 +189,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
           focus: _focus,
           zoom: _zoom,
         );
-        await archive.saveStamp(book, bytes);
+        await archive.saveStamp(book, bytes, createdAt: _createdAt);
       } finally {
         source.dispose();
       }
@@ -221,6 +224,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     final previous = _image;
     setState(() {
       _image = null;
+      _createdAt = null;
       _error = null;
       _resetCrop();
     });

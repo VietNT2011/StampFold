@@ -13,10 +13,10 @@ class StampBook {
 }
 
 class ArchivedStamp {
-  const ArchivedStamp(this.id, this.savedAt);
+  const ArchivedStamp(this.id, this.createdAt);
 
   final String id;
-  final DateTime savedAt;
+  final DateTime createdAt;
 }
 
 class StampArchive {
@@ -57,24 +57,39 @@ class StampArchive {
     return StampBook(id, trimmed);
   }
 
-  List<ArchivedStamp> stampsIn(StampBook book) {
+  List<ArchivedStamp> stampsIn(StampBook book) => _readStamps('${book.id}/');
+
+  Map<DateTime, List<ArchivedStamp>> stampsByDay() {
+    final days = <DateTime, List<ArchivedStamp>>{};
+    for (final stamp in _readStamps('')) {
+      final date = stamp.createdAt;
+      final day = DateTime(date.year, date.month, date.day);
+      (days[day] ??= []).add(stamp);
+    }
+    return days;
+  }
+
+  List<ArchivedStamp> _readStamps(String prefix) {
     final stamps = <ArchivedStamp>[];
-    final prefix = '${book.id}/';
     for (final key in _stamps.keys.whereType<String>()) {
       if (!key.startsWith(prefix)) continue;
-      final created = int.tryParse(
-        key.substring(prefix.length).split('-').first,
-      );
+      final stampKey = key.indexOf('/');
+      final separator = key.indexOf('-', stampKey + 1);
+      if (stampKey < 0 || separator < 0) continue;
+      final created = int.tryParse(key.substring(stampKey + 1, separator));
       if (created == null) continue;
       stamps.add(
         ArchivedStamp(key, DateTime.fromMicrosecondsSinceEpoch(created)),
       );
     }
-    return stamps..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    return stamps..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
-  Future<void> saveStamp(StampBook book, Uint8List image) =>
-      _stamps.put('${book.id}/${_newId(DateTime.now())}', image);
+  Future<void> saveStamp(
+    StampBook book,
+    Uint8List image, {
+    DateTime? createdAt,
+  }) => _stamps.put('${book.id}/${_newId(createdAt ?? DateTime.now())}', image);
 
   Future<Uint8List?> readStamp(ArchivedStamp stamp) => _stamps.get(stamp.id);
 
