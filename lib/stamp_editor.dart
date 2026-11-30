@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -5,13 +6,11 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'stamp_camera.dart';
 import 'stamp_label.dart';
+import 'stamp_palette.dart';
 import 'stamp_preview.dart';
 
-const _ink = Color(0xFF223D31);
-const _rust = Color(0xFF943F2B);
-const _paper = Color(0xFFFFFCF4);
-const _rule = Color(0xFFE6DBCC);
 const _photoSizeLimit = 24 * 1024 * 1024;
 const _previewImageEdge = 1600;
 
@@ -22,36 +21,88 @@ class StampEditorScreen extends StatefulWidget {
   State<StampEditorScreen> createState() => _StampEditorScreenState();
 }
 
-class _StampEditorScreenState extends State<StampEditorScreen> {
+class _StampEditorScreenState extends State<StampEditorScreen>
+    with WidgetsBindingObserver {
   final _picker = ImagePicker();
+  final _camera = StampCamera();
   StampFrame _frame = StampFrame.portrait;
   ui.Image? _image;
   Offset _focus = const Offset(.5, .5);
   Offset _gestureAnchor = Offset.zero;
   double _zoom = minimumZoom;
   double _gestureZoom = minimumZoom;
+  bool _inForeground = false;
+  bool _picking = false;
   bool _loading = false;
   StampLabel? _error;
 
   @override
   void initState() {
     super.initState();
+    final binding = WidgetsBinding.instance;
+    _inForeground =
+        binding.lifecycleState == null ||
+        binding.lifecycleState == AppLifecycleState.resumed;
+    binding.addObserver(this);
+    _camera.addListener(_cameraChanged);
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      _openPhoto(() async {
-        final response = await _picker.retrieveLostData();
-        if (response.exception case final error?) throw error;
-        return response.files?.firstOrNull;
-      });
+      unawaited(_recoverPhoto());
+    } else {
+      unawaited(_updateCamera());
     }
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _inForeground = state == AppLifecycleState.resumed;
+    unawaited(_updateCamera());
+  }
+
+  void _cameraChanged() => setState(() {});
+
+  Future<void> _updateCamera() => _camera.setActive(
+    mounted && _inForeground && !_picking && _image == null,
+  );
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _camera.removeListener(_cameraChanged);
+    _camera.dispose();
     _image?.dispose();
     super.dispose();
   }
 
-  Future<void> _openPhoto(Future<XFile?> Function() open) async {
+  Future<void> _recoverPhoto() async {
+    _picking = true;
+    await _openPhoto(() async {
+      final response = await _picker.retrieveLostData();
+      if (response.exception case final error?) throw error;
+      return response.files?.firstOrNull;
+    });
+    _picking = false;
+    if (mounted) unawaited(_updateCamera());
+  }
+
+  Future<void> _pickPhoto() async {
+    if (_loading) return;
+    _picking = true;
+    await _openPhoto(() async {
+      await _updateCamera();
+      if (!mounted) return null;
+      return _picker.pickImage(
+        source: ImageSource.gallery,
+        requestFullMetadata: false,
+      );
+    });
+    _picking = false;
+    if (mounted) unawaited(_updateCamera());
+  }
+
+  Future<void> _openPhoto(
+    Future<XFile?> Function() open, {
+    StampLabel failure = StampLabel.photoError,
+  }) async {
     if (_loading) return;
     setState(() {
       _loading = true;
@@ -62,9 +113,7 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
       final file = await open();
       if (file == null || !mounted) return;
       if (await file.length() > _photoSizeLimit) {
-        if (mounted) {
-          setState(() => _error = StampLabel.photoTooLarge);
-        }
+        if (mounted) setState(() => _error = StampLabel.photoTooLarge);
         return;
       }
       final photo = await _decodePhoto(file);
@@ -75,14 +124,12 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
       final previous = _image;
       setState(() {
         _image = photo;
-        _focus = const Offset(.5, .5);
-        _zoom = minimumZoom;
+        _resetCrop();
       });
       previous?.dispose();
+      unawaited(_updateCamera());
     } catch (_) {
-      if (mounted) {
-        setState(() => _error = StampLabel.photoError);
-      }
+      if (mounted) setState(() => _error = failure);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -110,430 +157,433 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
     }
   }
 
+  void _resetCrop() {
+    _focus = const Offset(.5, .5);
+    _zoom = minimumZoom;
+  }
+
+  void _retake() {
+    final previous = _image;
+    setState(() {
+      _image = null;
+      _error = null;
+      _resetCrop();
+    });
+    previous?.dispose();
+    unawaited(_updateCamera());
+  }
+
   Offset _inWindow(Offset point, Rect window) => Offset(
     (point.dx - window.left) / window.width,
     (point.dy - window.top) / window.height,
   );
 
-  Widget _artboard() => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: const RadialGradient(
-        center: Alignment(-.22, -.35),
-        radius: 1.15,
-        colors: [Color(0xFF42604C), Color(0xFF1D342A)],
-      ),
-      border: Border.all(color: const Color(0xFF1A3026)),
-      borderRadius: BorderRadius.circular(26),
-    ),
-    child: CustomPaint(
-      painter: const _PaperGridPainter(),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final ratio = _frame.aspectRatio;
-          final height = math.min(
-            400.0,
-            math.min(
-              constraints.maxHeight - 48,
-              (constraints.maxWidth - 48) / ratio,
-            ),
-          );
-          if (height <= 0) return const SizedBox.shrink();
-          final size = Size(height * ratio, height);
-          final window = stampWindow(size);
-          final image = _image;
-          final photoSize = image == null
-              ? null
-              : Size(image.width.toDouble(), image.height.toDouble());
-
-          return Center(
-            child: Semantics(
-              image: true,
-              label: image == null
-                  ? StampLabel.emptyFrame.of(context)
-                  : StampLabel.stampPreview.of(context),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: photoSize == null
-                    ? null
-                    : (details) {
-                        _gestureZoom = _zoom;
-                        final crop = visiblePhoto(
-                          photoSize,
-                          window.size,
-                          _focus,
-                          _zoom,
-                        );
-                        final pointer = _inWindow(
-                          details.localFocalPoint,
-                          window,
-                        );
-                        _gestureAnchor =
-                            crop.topLeft +
-                            Offset(
-                              pointer.dx * crop.width,
-                              pointer.dy * crop.height,
-                            );
-                      },
-                onScaleUpdate: photoSize == null
-                    ? null
-                    : (details) {
-                        final zoom = (_gestureZoom * details.scale)
-                            .clamp(minimumZoom, maximumZoom)
-                            .toDouble();
-                        final crop = visiblePhoto(
-                          photoSize,
-                          window.size,
-                          _focus,
-                          zoom,
-                        );
-                        final pointer = _inWindow(
-                          details.localFocalPoint,
-                          window,
-                        );
-                        final focus =
-                            _gestureAnchor +
-                            Offset(
-                              (.5 - pointer.dx) * crop.width,
-                              (.5 - pointer.dy) * crop.height,
-                            );
-                        setState(() {
-                          _zoom = zoom;
-                          _focus = visiblePhoto(
-                            photoSize,
-                            window.size,
-                            focus,
-                            zoom,
-                          ).center;
-                        });
-                      },
-                child: MouseRegion(
-                  cursor: image == null
-                      ? MouseCursor.defer
-                      : SystemMouseCursors.grab,
-                  child: RepaintBoundary(
-                    child: CustomPaint(
-                      size: size,
-                      painter: StampPreviewPainter(
-                        image: image,
-                        focus: _focus,
-                        zoom: _zoom,
-                      ),
-                      child: image == null
-                          ? SizedBox.fromSize(
-                              size: size,
-                              child: Center(
-                                child: Icon(
-                                  Icons.add_photo_alternate_outlined,
-                                  color: _rust,
-                                  size: math.min(44, height / 4),
-                                ),
-                              ),
-                            )
-                          : null,
-                    ),
+  Widget _stamp(Size size) {
+    final image = _image;
+    final window = stampWindow(size);
+    final camera = _camera.controller;
+    final stamp = CustomPaint(
+      size: size,
+      painter: StampPreviewPainter(image: image, focus: _focus, zoom: _zoom),
+      child: image == null
+          ? SizedBox.fromSize(
+              size: size,
+              child: Stack(
+                children: [
+                  Positioned.fromRect(
+                    rect: window,
+                    child: camera == null
+                        ? _cameraPlaceholder()
+                        : Semantics(
+                            image: true,
+                            label: StampLabel.livePreview.of(context),
+                            child: StampCameraPreview(controller: camera),
+                          ),
                   ),
-                ),
+                ],
               ),
-            ),
-          );
-        },
-      ),
-    ),
-  );
+            )
+          : null,
+    );
 
-  Widget _heading(bool wide) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        StampLabel.editorTitle.of(context),
-        style: TextStyle(
-          fontFamily: 'Fraunces',
-          fontSize: wide ? 52 : 39,
-          fontWeight: FontWeight.w600,
-          height: 1.04,
-          letterSpacing: -1.5,
-          color: _ink,
-        ),
-      ),
-      const SizedBox(height: 7),
-      Text(
-        (_image == null ? StampLabel.chooseFormat : StampLabel.adjustPhoto).of(
-          context,
-        ),
-        style: const TextStyle(fontSize: 13, color: Color(0xFF59675C)),
-      ),
-    ],
-  );
-
-  Widget _frameButton(StampFrame frame, String label, IconData icon) {
-    final selected = _frame == frame;
+    if (image == null) return stamp;
+    final photoSize = Size(image.width.toDouble(), image.height.toDouble());
     return Semantics(
-      selected: selected,
-      child: OutlinedButton.icon(
-        onPressed: () => setState(() => _frame = frame),
-        icon: Icon(icon, size: 19),
-        label: Text(label),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: selected ? _rust : _ink,
-          backgroundColor: selected ? const Color(0xFFF2DFD2) : _paper,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          side: BorderSide(color: selected ? _rust : _rule),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
+      image: true,
+      label: StampLabel.stampPreview.of(context),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onScaleStart: (details) {
+          _gestureZoom = _zoom;
+          final crop = visiblePhoto(photoSize, window.size, _focus, _zoom);
+          final pointer = _inWindow(details.localFocalPoint, window);
+          _gestureAnchor =
+              crop.topLeft +
+              Offset(pointer.dx * crop.width, pointer.dy * crop.height);
+        },
+        onScaleUpdate: (details) {
+          final zoom = (_gestureZoom * details.scale)
+              .clamp(minimumZoom, maximumZoom)
+              .toDouble();
+          final crop = visiblePhoto(photoSize, window.size, _focus, zoom);
+          final pointer = _inWindow(details.localFocalPoint, window);
+          final focus =
+              _gestureAnchor +
+              Offset(
+                (.5 - pointer.dx) * crop.width,
+                (.5 - pointer.dy) * crop.height,
+              );
+          setState(() {
+            _zoom = zoom;
+            _focus = visiblePhoto(photoSize, window.size, focus, zoom).center;
+          });
+        },
+        child: MouseRegion(
+          cursor: SystemMouseCursors.grab,
+          child: RepaintBoundary(child: stamp),
         ),
       ),
     );
   }
 
-  Widget _tools({bool sidebar = false}) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: _paper,
-      border: sidebar
-          ? Border.all(color: _rule)
-          : const Border(top: BorderSide(color: _rule)),
-      borderRadius: sidebar ? BorderRadius.circular(22) : null,
-    ),
-    child: Padding(
-      padding: sidebar
-          ? const EdgeInsets.all(22)
-          : const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            StampLabel.frame.of(context),
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: _ink,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _frameButton(
-                  StampFrame.portrait,
-                  StampLabel.portrait.of(context),
-                  Icons.crop_portrait,
+  Widget _cameraPlaceholder() {
+    final issue = _camera.issue;
+    return ColoredBox(
+      color: const Color(0xFFF8EFE1),
+      child: Center(
+        child: issue == null
+            ? SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: stampBlue,
+                  semanticsLabel: StampLabel.openingCamera.of(context),
                 ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: _frameButton(
-                  StampFrame.square,
-                  StampLabel.square.of(context),
-                  Icons.crop_square,
-                ),
-              ),
-            ],
-          ),
-          if (_image != null)
-            Row(
-              children: [
-                Text(
-                  StampLabel.zoom.of(context),
-                  style: const TextStyle(fontSize: 13, color: _ink),
-                ),
-                Expanded(
-                  child: Slider(
-                    min: minimumZoom,
-                    max: maximumZoom,
-                    value: _zoom,
-                    activeColor: _ink,
-                    semanticFormatterCallback: (value) =>
-                        '${value.toStringAsFixed(1)}×',
-                    onChanged: (value) => setState(() => _zoom = value),
-                  ),
-                ),
-                IconButton(
-                  tooltip: StampLabel.resetCrop.of(context),
-                  onPressed: () => setState(() {
-                    _focus = const Offset(.5, .5);
-                    _zoom = minimumZoom;
-                  }),
-                  icon: const Icon(Icons.replay, size: 21),
-                ),
-              ],
-            ),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: _loading
-                ? null
-                : () => _openPhoto(
-                    () => _picker.pickImage(
-                      source: ImageSource.gallery,
-                      requestFullMetadata: false,
-                    ),
-                  ),
-            icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
-            label: Text(
-              (_loading
-                      ? StampLabel.openingPhoto
-                      : _image == null
-                      ? StampLabel.choosePhoto
-                      : StampLabel.changePhoto)
-                  .of(context),
-            ),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 52),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
-              backgroundColor: _rust,
-              foregroundColor: _paper,
-              textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          if (_error case final message?)
-            Padding(
-              padding: const EdgeInsets.only(top: 7),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  message.of(context),
-                  style: const TextStyle(fontSize: 13, color: _rust),
-                ),
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      toolbarHeight: 53,
-      titleSpacing: 18,
-      title: Row(
-        children: [
-          Container(
-            width: 31,
-            height: 31,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF2DFD2),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: const Icon(
-              Icons.local_post_office_outlined,
-              color: _rust,
-              size: 19,
-            ),
-          ),
-          const SizedBox(width: 9),
-          const Text(
-            'StampFold',
-            style: TextStyle(
-              fontFamily: 'Fraunces',
-              fontSize: 23,
-              fontWeight: FontWeight.w600,
-              color: _ink,
-            ),
-          ),
-        ],
-      ),
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1, color: _rule),
-      ),
-    ),
-    body: SafeArea(
-      top: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth >= 760) {
-            return Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1112),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(32),
+              )
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _heading(true),
-                      const SizedBox(height: 22),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: (constraints.maxHeight - 158)
-                                  .clamp(295.0, 590.0)
-                                  .toDouble(),
-                              child: _artboard(),
-                            ),
-                          ),
-                          const SizedBox(width: 22),
-                          SizedBox(width: 288, child: _tools(sidebar: true)),
-                        ],
+                      Text(
+                        issue.of(context),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13, color: stampInk),
+                      ),
+                      TextButton(
+                        onPressed: _camera.retry,
+                        child: Text(StampLabel.tryAgain.of(context)),
                       ),
                     ],
                   ),
                 ),
               ),
-            );
-          }
+      ),
+    );
+  }
 
-          final heading = Padding(
-            padding: const EdgeInsets.fromLTRB(18, 15, 18, 13),
-            child: _heading(false),
-          );
-          final board = Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 13),
-            child: _artboard(),
-          );
-          final scrollable =
-              constraints.maxHeight < 492 ||
-              MediaQuery.textScalerOf(context).scale(16) > 20;
-          if (scrollable) {
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  heading,
-                  SizedBox(height: 270, child: board),
-                  _tools(),
-                ],
+  Widget _artboard() => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(28),
+      border: Border.all(color: const Color(0xFFCDD9EB)),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [stampSky, Color(0xFFEAF0F8), Color(0xFFF8E6D1)],
+      ),
+    ),
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: CustomPaint(
+        painter: const _PostcardPainter(),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final ratio = _frame.aspectRatio;
+            final height = math.min(
+              440.0,
+              math.min(
+                constraints.maxHeight - 40,
+                (constraints.maxWidth - 42) / ratio,
               ),
             );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            if (height <= 0) return const SizedBox.shrink();
+            return Center(child: _stamp(Size(height * ratio, height)));
+          },
+        ),
+      ),
+    ),
+  );
+
+  Widget _frameButton(StampFrame frame, StampLabel label) {
+    final selected = _frame == frame;
+    return Semantics(
+      selected: selected,
+      child: TextButton.icon(
+        onPressed: () => setState(() => _frame = frame),
+        icon: CustomPaint(
+          size: Size(16 * frame.aspectRatio, 16),
+          painter: const StampPreviewPainter(
+            image: null,
+            focus: Offset(.5, .5),
+            zoom: minimumZoom,
+          ),
+        ),
+        label: Text(label.of(context)),
+        style: TextButton.styleFrom(
+          foregroundColor: stampInk,
+          backgroundColor: selected ? stampSky : stampPaper,
+          minimumSize: const Size(0, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: const StadiumBorder(),
+          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  Widget _shutter() {
+    final retake = _image != null;
+    final action = _loading
+        ? null
+        : retake
+        ? _retake
+        : _camera.controller == null
+        ? null
+        : () => _openPhoto(_camera.capture, failure: StampLabel.captureError);
+    final label = (retake ? StampLabel.retake : StampLabel.takePhoto).of(
+      context,
+    );
+    return IconButton(
+      onPressed: action,
+      tooltip: label,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(70),
+        foregroundColor: stampBlue,
+        disabledForegroundColor: const Color(0xFFA6AFC0),
+        backgroundColor: const Color(0xFFE6EDF8),
+        disabledBackgroundColor: const Color(0xFFECE8E0),
+        side: BorderSide(
+          color: action == null ? const Color(0xFFC6C4BE) : stampBlue,
+        ),
+      ),
+      icon: _loading
+          ? const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            )
+          : retake
+          ? const Icon(Icons.refresh_rounded, size: 31)
+          : Builder(
+              builder: (context) => DecoratedBox(
+                decoration: BoxDecoration(
+                  color: IconTheme.of(context).color,
+                  shape: BoxShape.circle,
+                ),
+                child: const SizedBox.square(dimension: 48),
+              ),
+            ),
+    );
+  }
+
+  Widget _controls() => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          children: [
+            _frameButton(StampFrame.portrait, StampLabel.portrait),
+            _frameButton(StampFrame.square, StampLabel.square),
+          ],
+        ),
+        if (_image != null)
+          Row(
             children: [
-              heading,
-              Expanded(child: board),
-              _tools(),
+              Text(
+                StampLabel.zoom.of(context),
+                style: const TextStyle(fontSize: 12),
+              ),
+              Expanded(
+                child: Slider(
+                  min: minimumZoom,
+                  max: maximumZoom,
+                  value: _zoom,
+                  semanticFormatterCallback: (value) =>
+                      '${value.toStringAsFixed(1)}×',
+                  onChanged: (value) => setState(() => _zoom = value),
+                ),
+              ),
+              IconButton(
+                tooltip: StampLabel.resetCrop.of(context),
+                onPressed: () => setState(_resetCrop),
+                icon: const Icon(Icons.restart_alt_rounded, size: 21),
+              ),
             ],
-          );
-        },
+          ),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Expanded(
+              child: Center(
+                child: TextButton(
+                  onPressed: _loading ? null : _pickPhoto,
+                  style: TextButton.styleFrom(
+                    foregroundColor: stampInk,
+                    minimumSize: const Size(48, 56),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 5,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CustomPaint(
+                        size: Size.square(24),
+                        painter: _GalleryIconPainter(),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        StampLabel.gallery.of(context),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            _shutter(),
+            const Expanded(child: SizedBox.shrink()),
+          ],
+        ),
+        if (_error case final message?)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                message.of(context),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF963F32)),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      minimum: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 930),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 650 && constraints.maxHeight >= 300) {
+                return Row(
+                  children: [
+                    Expanded(child: _artboard()),
+                    const SizedBox(width: 16),
+                    SizedBox(width: 250, child: _controls()),
+                  ],
+                );
+              }
+              if (constraints.maxHeight < 460 ||
+                  MediaQuery.textScalerOf(context).scale(16) > 22) {
+                return SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      SizedBox(height: 292, child: _artboard()),
+                      _controls(),
+                    ],
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  Expanded(child: _artboard()),
+                  _controls(),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     ),
   );
 }
 
-class _PaperGridPainter extends CustomPainter {
-  const _PaperGridPainter();
+class _PostcardPainter extends CustomPainter {
+  const _PostcardPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final ink = Paint()..color = const Color(0x48E4DACC);
-    const spacing = 21.0;
-    for (var y = spacing; y < size.height - 12; y += spacing) {
-      for (var x = spacing; x < size.width - 12; x += spacing) {
-        canvas.drawCircle(Offset(x, y), .65, ink);
-      }
-    }
+    final sun = Offset(size.width - 32, 35);
+    canvas.drawCircle(sun, 19, Paint()..color = const Color(0x70FFFFFF));
+    canvas.drawCircle(sun, 11, Paint()..color = stampPeach);
+    final y = size.height - 32;
+    final hills = Path()
+      ..moveTo(0, y + 6)
+      ..quadraticBezierTo(size.width * .23, y - 43, size.width * .52, y + 4)
+      ..quadraticBezierTo(size.width * .76, y + 32, size.width, y - 13)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(hills, Paint()..color = const Color(0x70B5CBE6));
   }
 
   @override
-  bool shouldRepaint(covariant _PaperGridPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _PostcardPainter oldDelegate) => false;
+}
+
+class _GalleryIconPainter extends CustomPainter {
+  const _GalleryIconPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outlines = Paint()
+      ..color = stampBlue
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.55
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(5, 5, 17, 16),
+        const Radius.circular(4),
+      ),
+      outlines,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(2, 16)
+        ..lineTo(2, 6)
+        ..quadraticBezierTo(2, 2, 6, 2)
+        ..lineTo(17, 2),
+      outlines,
+    );
+    canvas.drawCircle(const Offset(16.75, 9.5), 2, Paint()..color = stampPeach);
+    canvas.drawPath(
+      Path()
+        ..moveTo(7.5, 17)
+        ..lineTo(12, 12.5)
+        ..lineTo(16.5, 17)
+        ..lineTo(18, 15.5)
+        ..lineTo(20, 17.5),
+      outlines,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GalleryIconPainter oldDelegate) => false;
 }

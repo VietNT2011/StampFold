@@ -69,14 +69,15 @@ class StampPreviewPainter extends CustomPainter {
         ..addRRect(RRect.fromRectAndRadius(bounds, Radius.circular(radius))),
       perforations,
     );
-    canvas.drawShadow(edge, const Color(0xB91A211A), 10, false);
+    final elevation = math.min(10.0, size.shortestSide * .035);
+    canvas.drawShadow(edge, const Color(0x8057493B), elevation, false);
     canvas.drawPath(
       edge,
       Paint()
         ..shader = ui.Gradient.linear(
           bounds.topLeft,
           bounds.bottomRight,
-          const [Color(0xFFFFFCF4), Color(0xFFF0E3CC)],
+          const [Color(0xFFFFFDF7), Color(0xFFFFF1D9)],
         ),
     );
 

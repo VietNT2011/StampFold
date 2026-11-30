@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'stamp_editor.dart';
+import 'stamp_palette.dart';
 
 void main() => runApp(const StampFoldApp());
 
@@ -9,7 +11,7 @@ class StampFoldApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ColorScheme.fromSeed(seedColor: const Color(0xFF47634D));
+    final colors = ColorScheme.fromSeed(seedColor: stampBlue);
 
     return MaterialApp(
       title: 'StampFold',
@@ -19,14 +21,17 @@ class StampFoldApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: colors,
         fontFamily: 'Be Vietnam Pro',
-        scaffoldBackgroundColor: const Color(0xFFFAF7EF),
-        appBarTheme: const AppBarThemeData(
-          backgroundColor: Color(0xFFFAF7EF),
-          centerTitle: false,
-          scrolledUnderElevation: 0,
-        ),
+        scaffoldBackgroundColor: stampPaper,
       ),
-      home: const StampEditorScreen(),
+      home: const AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: Brightness.dark,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
+        child: StampEditorScreen(),
+      ),
     );
   }
 }

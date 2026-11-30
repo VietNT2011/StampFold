@@ -8,6 +8,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>StampFold</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Use the camera to frame and capture a photo for a stamp.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo to turn it into a stamp.</string>
 	<key>CFBundleExecutable</key>

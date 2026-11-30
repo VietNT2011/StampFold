@@ -1,22 +1,27 @@
 import 'package:flutter/widgets.dart';
 
 enum StampLabel {
-  editorTitle('Make a photo stamp', 'Tạo tem ảnh'),
-  chooseFormat('Choose a JPG or PNG photo.', 'Chọn một ảnh JPG hoặc PNG.'),
-  adjustPhoto(
-    'Drag the photo to reframe it.',
-    'Kéo ảnh trong khung để căn lại.',
+  livePreview(
+    'Live camera in the stamp frame',
+    'Camera trực tiếp trong khung tem',
   ),
-  emptyFrame('Empty stamp frame', 'Khung tem trống'),
   stampPreview('Photo stamp preview', 'Tem xem trước từ ảnh đã chọn'),
-  frame('Stamp frame', 'Khung tem'),
   portrait('Portrait', 'Dọc'),
   square('Square', 'Vuông'),
   zoom('Zoom', 'Thu phóng'),
   resetCrop('Reset crop', 'Đặt lại vùng cắt'),
-  openingPhoto('Opening photo…', 'Đang mở ảnh…'),
-  choosePhoto('Choose photo', 'Chọn ảnh'),
-  changePhoto('Change photo', 'Đổi ảnh'),
+  gallery('Gallery', 'Thư viện'),
+  openingCamera('Opening camera…', 'Đang mở camera…'),
+  takePhoto('Take photo', 'Chụp ảnh'),
+  retake('Retake photo', 'Chụp lại'),
+  tryAgain('Try again', 'Thử lại'),
+  noCamera('No camera available.', 'Không tìm thấy camera.'),
+  cameraPermission(
+    'Allow camera access in Settings.',
+    'Cho phép dùng camera trong Cài đặt.',
+  ),
+  cameraError('Could not open the camera.', 'Không mở được camera.'),
+  captureError('Could not take the photo.', 'Không chụp được ảnh.'),
   photoTooLarge('Choose a photo up to 24 MB.', 'Hãy chọn ảnh tối đa 24 MB.'),
   photoError(
     'Could not open the photo. Try a JPG or PNG file.',

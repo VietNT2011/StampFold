@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stampfold/main.dart';
@@ -6,41 +7,63 @@ import 'package:stampfold/stamp_preview.dart';
 void main() {
   for (final size in [const Size(360, 640), const Size(390, 660)]) {
     final english = size.width == 390;
-    testWidgets(
-      'Keeps the toolbar visible and switches frames at ${size.width.toInt()} px',
-      (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = size;
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetPhysicalSize);
-        tester.binding.platformDispatcher.localesTestValue = [
-          english ? const Locale('en') : const Locale('vi'),
-        ];
-        addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
+    testWidgets('Keeps camera controls visible at ${size.width.toInt()} px', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      tester.binding.platformDispatcher.localesTestValue = [
+        english ? const Locale('en') : const Locale('vi'),
+      ];
+      addTearDown(tester.binding.platformDispatcher.clearLocalesTestValue);
 
-        await tester.pumpWidget(const StampFoldApp());
-        expect(find.text('StampFold'), findsOneWidget);
-        final pickPhoto = find
-            .text(english ? 'Choose photo' : 'Chọn ảnh')
-            .hitTestable();
-        expect(pickPhoto, findsOneWidget);
+      const cameraChannel = MethodChannel('plugins.flutter.io/camera');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(cameraChannel, (call) async {
+        expect(call.method, 'availableCameras');
+        return [];
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(cameraChannel, null),
+      );
 
-        final preview = find.byWidgetPredicate(
-          (widget) =>
-              widget is CustomPaint && widget.painter is StampPreviewPainter,
-        );
-        expect(tester.getSize(preview).aspectRatio, closeTo(.8, .01));
-        expect(
-          tester.getCenter(pickPhoto).dy,
-          greaterThan(tester.getBottomLeft(preview).dy),
-        );
+      await tester.pumpWidget(const StampFoldApp());
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('StampFold'), findsNothing);
+      expect(
+        find.byTooltip(english ? 'Take photo' : 'Chụp ảnh').hitTestable(),
+        findsOneWidget,
+      );
+      final pickPhoto = find
+          .text(english ? 'Gallery' : 'Thư viện')
+          .hitTestable();
+      expect(pickPhoto, findsOneWidget);
+      expect(
+        find.text(english ? 'No camera available.' : 'Không tìm thấy camera.'),
+        findsOneWidget,
+      );
 
-        await tester.tap(find.text(english ? 'Square' : 'Vuông'));
-        await tester.pumpAndSettle();
+      final preview = find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint &&
+            widget.painter is StampPreviewPainter &&
+            widget.size.shortestSide > 40,
+      );
+      expect(tester.getSize(preview).aspectRatio, closeTo(.8, .01));
+      expect(
+        tester.getCenter(pickPhoto).dy,
+        greaterThan(tester.getBottomLeft(preview).dy),
+      );
 
-        expect(tester.getSize(preview).aspectRatio, closeTo(1, .01));
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-    );
+      await tester.tap(find.text(english ? 'Square' : 'Vuông'));
+      await tester.pump();
+
+      expect(tester.getSize(preview).aspectRatio, closeTo(1, .01));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   }
 }
