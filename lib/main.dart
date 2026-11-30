@@ -14,6 +14,8 @@ class StampFoldApp extends StatelessWidget {
     return MaterialApp(
       title: 'StampFold',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('en'), Locale('vi')],
       theme: ThemeData(
         colorScheme: colors,
         fontFamily: 'Be Vietnam Pro',

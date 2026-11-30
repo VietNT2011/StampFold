@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'stamp_label.dart';
 import 'stamp_preview.dart';
 
 const _ink = Color(0xFF223D31);
@@ -30,7 +31,7 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
   double _zoom = minimumZoom;
   double _gestureZoom = minimumZoom;
   bool _loading = false;
-  String? _error;
+  StampLabel? _error;
 
   @override
   void initState() {
@@ -62,7 +63,7 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
       if (file == null || !mounted) return;
       if (await file.length() > _photoSizeLimit) {
         if (mounted) {
-          setState(() => _error = 'Ảnh quá lớn. Hãy chọn ảnh tối đa 24 MB.');
+          setState(() => _error = StampLabel.photoTooLarge);
         }
         return;
       }
@@ -80,9 +81,7 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
       previous?.dispose();
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error = 'Không mở được ảnh. Hãy thử một tệp JPG hoặc PNG.',
-        );
+        setState(() => _error = StampLabel.photoError);
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -150,8 +149,8 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
             child: Semantics(
               image: true,
               label: image == null
-                  ? 'Khung tem trống'
-                  : 'Tem xem trước từ ảnh đã chọn',
+                  ? StampLabel.emptyFrame.of(context)
+                  : StampLabel.stampPreview.of(context),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onScaleStart: photoSize == null
@@ -247,7 +246,7 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
     mainAxisSize: MainAxisSize.min,
     children: [
       Text(
-        'Tạo tem ảnh',
+        StampLabel.editorTitle.of(context),
         style: TextStyle(
           fontFamily: 'Fraunces',
           fontSize: wide ? 52 : 39,
@@ -259,9 +258,9 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
       ),
       const SizedBox(height: 7),
       Text(
-        _image == null
-            ? 'Chọn một ảnh JPG hoặc PNG.'
-            : 'Kéo ảnh trong khung để căn lại.',
+        (_image == null ? StampLabel.chooseFormat : StampLabel.adjustPhoto).of(
+          context,
+        ),
         style: const TextStyle(fontSize: 13, color: Color(0xFF59675C)),
       ),
     ],
@@ -305,9 +304,9 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Khung tem',
-            style: TextStyle(
+          Text(
+            StampLabel.frame.of(context),
+            style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: _ink,
@@ -319,7 +318,7 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
               Expanded(
                 child: _frameButton(
                   StampFrame.portrait,
-                  'Dọc',
+                  StampLabel.portrait.of(context),
                   Icons.crop_portrait,
                 ),
               ),
@@ -327,7 +326,7 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
               Expanded(
                 child: _frameButton(
                   StampFrame.square,
-                  'Vuông',
+                  StampLabel.square.of(context),
                   Icons.crop_square,
                 ),
               ),
@@ -336,7 +335,10 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
           if (_image != null)
             Row(
               children: [
-                const Text('Zoom', style: TextStyle(fontSize: 13, color: _ink)),
+                Text(
+                  StampLabel.zoom.of(context),
+                  style: const TextStyle(fontSize: 13, color: _ink),
+                ),
                 Expanded(
                   child: Slider(
                     min: minimumZoom,
@@ -344,12 +346,12 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
                     value: _zoom,
                     activeColor: _ink,
                     semanticFormatterCallback: (value) =>
-                        '${value.toStringAsFixed(1)} lần',
+                        '${value.toStringAsFixed(1)}×',
                     onChanged: (value) => setState(() => _zoom = value),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Đặt lại vùng cắt',
+                  tooltip: StampLabel.resetCrop.of(context),
                   onPressed: () => setState(() {
                     _focus = const Offset(.5, .5);
                     _zoom = minimumZoom;
@@ -370,11 +372,12 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
                   ),
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
             label: Text(
-              _loading
-                  ? 'Đang mở ảnh…'
-                  : _image == null
-                  ? 'Chọn ảnh'
-                  : 'Đổi ảnh',
+              (_loading
+                      ? StampLabel.openingPhoto
+                      : _image == null
+                      ? StampLabel.choosePhoto
+                      : StampLabel.changePhoto)
+                  .of(context),
             ),
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 52),
@@ -395,7 +398,7 @@ class _StampEditorScreenState extends State<StampEditorScreen> {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  message,
+                  message.of(context),
                   style: const TextStyle(fontSize: 13, color: _rust),
                 ),
               ),
