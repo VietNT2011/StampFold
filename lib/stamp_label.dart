@@ -5,6 +5,12 @@ enum StampLabel {
     'Turn small moments into photo stamps.',
     'Biến khoảnh khắc đời thường thành tem ảnh.',
   ),
+  language('Language', 'Ngôn ngữ'),
+  deviceLanguage('Device language', 'Theo thiết bị'),
+  languageSaveError(
+    'Could not save the language preference.',
+    'Không lưu được tùy chọn ngôn ngữ.',
+  ),
   createStamp('Create a stamp', 'Tạo tem'),
   stampBooks('Stamp books', 'Sổ tem'),
   defaultBook('Everyday moments', 'Khoảnh khắc hằng ngày'),

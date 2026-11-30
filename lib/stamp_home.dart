@@ -7,21 +7,58 @@ import 'stamp_palette.dart';
 import 'stamp_preview.dart';
 
 class StampHomeScreen extends StatelessWidget {
-  const StampHomeScreen({super.key});
+  const StampHomeScreen({
+    super.key,
+    required this.language,
+    required this.onLanguageChanged,
+  });
+
+  final String language;
+  final void Function(BuildContext, String) onLanguageChanged;
+
+  Widget _languageMenu(BuildContext context) => PopupMenuButton<String>(
+    tooltip: StampLabel.language.of(context),
+    icon: const Icon(Icons.language_rounded, color: stampGreen),
+    onSelected: (value) => onLanguageChanged(context, value),
+    itemBuilder: (context) => [
+      CheckedPopupMenuItem(
+        value: '',
+        checked: language.isEmpty,
+        child: Text(StampLabel.deviceLanguage.of(context)),
+      ),
+      CheckedPopupMenuItem(
+        value: 'vi',
+        checked: language == 'vi',
+        child: const Text('Tiếng Việt'),
+      ),
+      CheckedPopupMenuItem(
+        value: 'en',
+        checked: language == 'en',
+        child: const Text('English'),
+      ),
+    ],
+  );
 
   Widget _actions(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text(
-        'StampFold',
-        style: TextStyle(
-          fontFamily: 'Fraunces',
-          fontWeight: FontWeight.w600,
-          fontSize: 34,
-          color: stampInk,
-          height: 1.1,
-        ),
+      Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'StampFold',
+              style: TextStyle(
+                fontFamily: 'Fraunces',
+                fontWeight: FontWeight.w600,
+                fontSize: 34,
+                color: stampInk,
+                height: 1.1,
+              ),
+            ),
+          ),
+          _languageMenu(context),
+        ],
       ),
       const SizedBox(height: 10),
       Text(

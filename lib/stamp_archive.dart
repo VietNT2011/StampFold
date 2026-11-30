@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
+import 'stamp_storage.dart';
+
 class StampBook {
   const StampBook(this.id, this.name);
 
@@ -30,7 +32,7 @@ class StampArchive {
 
   static Future<StampArchive> _open() async {
     try {
-      await Hive.initFlutter('stampfold');
+      await initializeStampStorage();
       return StampArchive(
         await Hive.openBox<String>('stamp_books'),
         await Hive.openLazyBox<Uint8List>('archived_stamps'),
