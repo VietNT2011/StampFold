@@ -1,0 +1,25 @@
+# StampFold
+
+A Flutter app for turning photos into stamps and arranging them in albums. The initial project opens to an empty album on Android and iOS and uses Flutter 3.50 with Dart 3.14.
+
+## Run on Android
+
+Install the Flutter SDK and Android Studio. Start an emulator from Android Studio's Device Manager, or connect a phone with USB debugging enabled. Run these commands from the repository root.
+
+```sh
+flutter doctor -v
+flutter pub get
+flutter devices
+flutter run -d emulator-5554
+```
+
+Replace `emulator-5554` with the ID from `flutter devices`. While `flutter run` is active, press `r` for hot reload or `q` to quit. To run on iOS, use macOS with Xcode and select an iOS simulator or connected iPhone.
+
+## Check the code
+
+```sh
+flutter analyze
+flutter test
+```
+
+The widget test verifies that the app opens to the empty album. It runs without an emulator.
