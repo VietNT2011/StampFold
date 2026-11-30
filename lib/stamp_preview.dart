@@ -3,13 +3,32 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
-enum StampFrame {
-  square(1.0),
-  portrait(4 / 5);
+import 'stamp_label.dart';
 
-  const StampFrame(this.aspectRatio);
+enum StampFrame {
+  portrait(4 / 5, _StampEdge.perforated, Color(0xFFFFF1D9)),
+  square(1, _StampEdge.perforated, Color(0xFFFFF1D9)),
+  landscape(4 / 3, _StampEdge.perforated, Color(0xFFE2ECD9)),
+  petal(4 / 5, _StampEdge.scalloped, Color(0xFFF8DFD8)),
+  ticket(8 / 5, _StampEdge.ticket, Color(0xFFF7E1B7)),
+  postcard(3 / 2, _StampEdge.rounded, Color(0xFFDCEAF2));
+
+  const StampFrame(this.aspectRatio, this._edge, this._paperTint);
   final double aspectRatio;
+  final _StampEdge _edge;
+  final Color _paperTint;
+
+  StampLabel get label => switch (this) {
+    StampFrame.portrait => StampLabel.portrait,
+    StampFrame.square => StampLabel.square,
+    StampFrame.landscape => StampLabel.landscape,
+    StampFrame.petal => StampLabel.petal,
+    StampFrame.ticket => StampLabel.ticket,
+    StampFrame.postcard => StampLabel.postcard,
+  };
 }
+
+enum _StampEdge { perforated, scalloped, ticket, rounded }
 
 const minimumZoom = 1.0;
 const maximumZoom = 4.0;
@@ -36,55 +55,85 @@ class StampPreviewPainter extends CustomPainter {
     required this.image,
     required this.focus,
     required this.zoom,
+    this.frame = StampFrame.portrait,
+    this.withShadow = true,
   });
 
   final ui.Image? image;
   final Offset focus;
   final double zoom;
+  final StampFrame frame;
+  final bool withShadow;
+
+  Path _stampEdge(Size size) {
+    final bounds = Offset.zero & size;
+    final side = size.shortestSide;
+    final roundEdge = frame._edge == _StampEdge.rounded;
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          bounds,
+          Radius.circular(side * (roundEdge ? .045 : .016)),
+        ),
+      );
+    if (roundEdge) return outline;
+
+    final perforations = Path();
+    if (frame._edge == _StampEdge.ticket) {
+      for (final x in [0.0, size.width]) {
+        perforations.addOval(
+          Rect.fromCircle(
+            center: Offset(x, size.height / 2),
+            radius: side * .071,
+          ),
+        );
+      }
+    } else {
+      final scalloped = frame._edge == _StampEdge.scalloped;
+      final radius = side * (scalloped ? .032 : .016);
+      for (final horizontal in [true, false]) {
+        final length = horizontal ? size.width : size.height;
+        final divisions = (length / side * (scalloped ? 9 : 14)).round();
+        for (var i = 1; i < divisions; i++) {
+          final position = length * i / divisions;
+          final start = horizontal ? Offset(position, 0) : Offset(0, position);
+          final end = horizontal
+              ? Offset(position, size.height)
+              : Offset(size.width, position);
+          perforations
+            ..addOval(Rect.fromCircle(center: start, radius: radius))
+            ..addOval(Rect.fromCircle(center: end, radius: radius));
+        }
+      }
+    }
+    return Path.combine(PathOperation.difference, outline, perforations);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
-    final radius = size.shortestSide * .016;
-    final perforations = Path();
-
-    for (final horizontal in [true, false]) {
-      final length = horizontal ? size.width : size.height;
-      final divisions = (length / size.shortestSide * 14).round();
-      for (var i = 1; i < divisions; i++) {
-        final position = length * i / divisions;
-        final start = horizontal ? Offset(position, 0) : Offset(0, position);
-        final end = horizontal
-            ? Offset(position, size.height)
-            : Offset(size.width, position);
-        perforations
-          ..addOval(Rect.fromCircle(center: start, radius: radius))
-          ..addOval(Rect.fromCircle(center: end, radius: radius));
-      }
+    final edge = _stampEdge(size);
+    if (withShadow) {
+      final elevation = math.min(10.0, size.shortestSide * .035);
+      canvas.drawShadow(edge, const Color(0x8057493B), elevation, false);
     }
-
-    final edge = Path.combine(
-      PathOperation.difference,
-      Path()
-        ..addRRect(RRect.fromRectAndRadius(bounds, Radius.circular(radius))),
-      perforations,
-    );
-    final elevation = math.min(10.0, size.shortestSide * .035);
-    canvas.drawShadow(edge, const Color(0x8057493B), elevation, false);
     canvas.drawPath(
       edge,
       Paint()
-        ..shader = ui.Gradient.linear(
-          bounds.topLeft,
-          bounds.bottomRight,
-          const [Color(0xFFFFFDF7), Color(0xFFFFF1D9)],
-        ),
+        ..shader = ui.Gradient.linear(bounds.topLeft, bounds.bottomRight, [
+          const Color(0xFFFFFDF7),
+          frame._paperTint,
+        ]),
     );
 
     final window = stampWindow(size);
     final sourceImage = image;
     if (sourceImage == null) {
-      canvas.drawRect(window, Paint()..color = const Color(0xFFF0E6D4));
+      canvas.drawRect(
+        window,
+        Paint()
+          ..color = Color.alphaBlend(const Color(0x16675242), frame._paperTint),
+      );
       canvas.drawRect(
         window,
         Paint()
@@ -118,5 +167,7 @@ class StampPreviewPainter extends CustomPainter {
   bool shouldRepaint(covariant StampPreviewPainter oldDelegate) =>
       oldDelegate.image != image ||
       oldDelegate.focus != focus ||
-      oldDelegate.zoom != zoom;
+      oldDelegate.zoom != zoom ||
+      oldDelegate.frame != frame ||
+      oldDelegate.withShadow != withShadow;
 }

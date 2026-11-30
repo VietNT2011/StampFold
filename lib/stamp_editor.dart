@@ -184,7 +184,12 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     final camera = _camera.controller;
     final stamp = CustomPaint(
       size: size,
-      painter: StampPreviewPainter(image: image, focus: _focus, zoom: _zoom),
+      painter: StampPreviewPainter(
+        image: image,
+        focus: _focus,
+        zoom: _zoom,
+        frame: _frame,
+      ),
       child: image == null
           ? SizedBox.fromSize(
               size: size,
@@ -316,29 +321,69 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     ),
   );
 
-  Widget _frameButton(StampFrame frame, StampLabel label) {
+  Widget _frameButton(StampFrame frame) {
     final selected = _frame == frame;
+    final thumbnailHeight = math.min(33.0, 36 / frame.aspectRatio);
     return Semantics(
       selected: selected,
-      child: TextButton.icon(
+      child: TextButton(
         onPressed: () => setState(() => _frame = frame),
-        icon: CustomPaint(
-          size: Size(16 * frame.aspectRatio, 16),
-          painter: const StampPreviewPainter(
-            image: null,
-            focus: Offset(.5, .5),
-            zoom: minimumZoom,
-          ),
-        ),
-        label: Text(label.of(context)),
         style: TextButton.styleFrom(
           foregroundColor: stampInk,
           backgroundColor: selected ? stampLeaf : stampPaper,
-          minimumSize: const Size(0, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          side: BorderSide(color: selected ? stampGreen : stampRule),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
         ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              height: 34,
+              child: Center(
+                child: CustomPaint(
+                  size: Size(
+                    thumbnailHeight * frame.aspectRatio,
+                    thumbnailHeight,
+                  ),
+                  painter: StampPreviewPainter(
+                    image: null,
+                    focus: const Offset(.5, .5),
+                    zoom: minimumZoom,
+                    frame: frame,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              frame.label.of(context),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _frameChoices() {
+    final scaledLabel = MediaQuery.textScalerOf(context).scale(10);
+    return SizedBox(
+      height: math.max(74.0, 52 + scaledLabel * 2.5),
+      child: ListView.separated(
+        key: const PageStorageKey('stamp-frames'),
+        scrollDirection: Axis.horizontal,
+        itemCount: StampFrame.values.length,
+        itemBuilder: (context, index) => SizedBox(
+          width: math.max(74.0, scaledLabel * 6.2),
+          child: _frameButton(StampFrame.values[index]),
+        ),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
       ),
     );
   }
@@ -392,14 +437,7 @@ class _StampEditorScreenState extends State<StampEditorScreen>
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          children: [
-            _frameButton(StampFrame.portrait, StampLabel.portrait),
-            _frameButton(StampFrame.square, StampLabel.square),
-          ],
-        ),
+        _frameChoices(),
         if (_image != null)
           Row(
             children: [

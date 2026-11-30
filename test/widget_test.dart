@@ -77,6 +77,16 @@ void main() {
       await tester.pump();
 
       expect(tester.getSize(preview).aspectRatio, closeTo(1, .01));
+      if (english) {
+        await tester.drag(
+          find.byKey(const PageStorageKey('stamp-frames')),
+          const Offset(-350, 0),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Postcard').hitTestable());
+        await tester.pump();
+        expect(tester.getSize(preview).aspectRatio, closeTo(1.5, .01));
+      }
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   }
 }
