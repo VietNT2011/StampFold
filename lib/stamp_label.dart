@@ -1,6 +1,34 @@
 import 'package:flutter/widgets.dart';
 
 enum StampLabel {
+  composePage('Make a page', 'Ghép trang', '拼贴页面'),
+  pickPageStamps('Choose stamps', 'Chọn tem', '选择邮票'),
+  confirmPageStamps('Use selection', 'Dùng tem đã chọn', '使用所选邮票'),
+  pageStampLimit(
+    'Tap up to 8 stamps in the order you want them on the page.',
+    'Chạm tối đa 8 tem theo thứ tự muốn xếp trên trang.',
+    '按页面顺序点选，最多 8 枚邮票。',
+  ),
+  pageCaption('Page title', 'Tên trang', '页面标题'),
+  pagePaper('Paper', 'Nền giấy', '纸张'),
+  paperIvory('Ivory', 'Kem', '米白'),
+  paperGrid('Grid paper', 'Kẻ ô', '方格纸'),
+  paperKraft('Kraft', 'Giấy nâu', '牛皮纸'),
+  pageLayout('Layout', 'Bố cục', '布局'),
+  pageGrid('Even grid', 'Lưới đều', '均匀网格'),
+  pageSpotlight('Feature first', 'Tem đầu nổi bật', '突出首枚'),
+  pagePreview('Stamp page preview', 'Xem trước trang tem', '邮票页面预览'),
+  sharePage('Share page PNG', 'Chia sẻ trang PNG', '分享页面 PNG'),
+  pageLoadError(
+    'Could not load the selected stamps.',
+    'Không mở được các tem đã chọn.',
+    '无法加载所选邮票。',
+  ),
+  pageShareError(
+    'Could not share the page.',
+    'Không chia sẻ được trang.',
+    '无法分享页面。',
+  ),
   shareStamp('Share PNG', 'Chia sẻ PNG', '分享 PNG'),
   shareStampError(
     'Could not share the stamp.',

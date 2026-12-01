@@ -7,8 +7,9 @@ import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stampfold/main.dart';
 import 'package:stampfold/stamp_archive.dart';
-import 'package:stampfold/stamp_books.dart';
 import 'package:stampfold/stamp_calendar.dart';
+import 'package:stampfold/stamp_gallery.dart';
+import 'package:stampfold/stamp_page_art.dart';
 import 'package:stampfold/stamp_storage.dart';
 
 void main() {
@@ -104,6 +105,49 @@ void main() {
     await tester.tap(find.byKey(ValueKey(stamps.single.id)));
     await tester.pumpAndSettle();
     expect(find.byTooltip('分享 PNG'), findsOneWidget);
+
+    final navigator = Navigator.of(tester.element(find.byTooltip('分享 PNG')));
+    navigator.popUntil((route) => route.isFirst);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('邮票册'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('拼贴页面'));
+    await tester.pumpAndSettle();
+
+    final preview = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.painter is StampPagePainter,
+    );
+    StampPagePainter artwork() =>
+        tester.widget<CustomPaint>(preview).painter! as StampPagePainter;
+    expect(artwork().images, hasLength(2));
+    expect(tester.getSize(preview).aspectRatio, closeTo(stampPageRatio, .02));
+
+    final kraft = find.text('牛皮纸');
+    await tester.ensureVisible(kraft);
+    await tester.tap(kraft);
+    final spotlight = find.text('突出首枚');
+    await tester.ensureVisible(spotlight);
+    await tester.tap(spotlight);
+    await tester.pumpAndSettle();
+    expect(artwork().paper, StampPagePaper.kraft);
+    expect(artwork().layout, StampPageLayout.spotlight);
+
+    final select = find.text('选择邮票 · 2');
+    await tester.ensureVisible(select);
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey(stamps.single.id)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('使用所选邮票 · 1'));
+    await tester.pumpAndSettle();
+    expect(artwork().images, hasLength(1));
+
+    tester.view.physicalSize = const Size(780, 375);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(preview).aspectRatio, closeTo(stampPageRatio, .02));
+    expect(find.text('分享页面 PNG'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

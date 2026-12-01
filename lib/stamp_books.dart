@@ -1,11 +1,11 @@
-import 'dart:typed_data';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 
 import 'stamp_archive.dart';
+import 'stamp_gallery.dart';
 import 'stamp_label.dart';
+import 'stamp_page.dart';
 import 'stamp_palette.dart';
+import 'stamp_png.dart';
 
 String stampBookTitle(BuildContext context, StampBook book) =>
     book.name ?? StampLabel.defaultBook.of(context);
@@ -112,7 +112,26 @@ class _StampBookScreenState extends State<StampBookScreen> {
   Widget build(BuildContext context) {
     final stamps = widget.archive.stampsIn(widget.book);
     return Scaffold(
-      appBar: _bookBar(stampBookTitle(context, widget.book)),
+      appBar: _bookBar(
+        stampBookTitle(context, widget.book),
+        actions: [
+          if (stamps.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => StampPageScreen(
+                    archive: widget.archive,
+                    stamps: stamps,
+                    initialTitle: stampBookTitle(context, widget.book),
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.auto_awesome_mosaic_outlined, size: 19),
+              label: Text(StampLabel.composePage.of(context)),
+            ),
+          const SizedBox(width: 6),
+        ],
+      ),
       body: SafeArea(
         top: false,
         child: stamps.isEmpty
@@ -146,57 +165,6 @@ class _StampBookScreenState extends State<StampBookScreen> {
   }
 }
 
-class StampGridSliver extends StatelessWidget {
-  const StampGridSliver({
-    super.key,
-    required this.archive,
-    required this.stamps,
-    required this.onOpen,
-  });
-
-  final StampArchive archive;
-  final List<ArchivedStamp> stamps;
-  final ValueChanged<ArchivedStamp> onOpen;
-
-  @override
-  Widget build(BuildContext context) => SliverPadding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-    sliver: SliverGrid.builder(
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 205,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-      ),
-      itemCount: stamps.length,
-      itemBuilder: (context, index) {
-        final stamp = stamps[index];
-        return Material(
-          key: ValueKey(stamp.id),
-          color: const Color(0xFFF3EAD9),
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => onOpen(stamp),
-            child: Semantics(
-              label: MaterialLocalizations.of(context)
-                  .formatMediumDate(stamp.createdAt),
-              image: true,
-              child: Padding(
-                padding: const EdgeInsets.all(13),
-                child: _StampImage(
-                  archive: archive,
-                  stamp: stamp,
-                  thumbnail: true,
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    ),
-  );
-}
-
 class ArchivedStampScreen extends StatefulWidget {
   const ArchivedStampScreen({
     super.key,
@@ -224,12 +192,10 @@ class _ArchivedStampScreenState extends State<ArchivedStampScreen> {
       final anchor = buttonContext.findRenderObject() as RenderBox;
       final date = widget.stamp.createdAt.toIso8601String().split('T').first;
       final name = 'stampfold-$date.png';
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile.fromData(bytes, mimeType: 'image/png', name: name)],
-          fileNameOverrides: [name],
-          sharePositionOrigin: anchor.localToGlobal(Offset.zero) & anchor.size,
-        ),
+      await sharePng(
+        bytes,
+        name,
+        anchor.localToGlobal(Offset.zero) & anchor.size,
       );
     } catch (_) {
       if (mounted) _showArchiveError(context, StampLabel.shareStampError);
@@ -295,7 +261,7 @@ class _ArchivedStampScreenState extends State<ArchivedStampScreen> {
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: InteractiveViewer(
-              child: _StampImage(archive: widget.archive, stamp: widget.stamp),
+              child: StampImage(archive: widget.archive, stamp: widget.stamp),
             ),
           ),
         ),
@@ -471,7 +437,7 @@ class _BookTile extends StatelessWidget {
         dimension: 42,
         child: recent == null
             ? const Icon(Icons.book_outlined, color: stampGreen, size: 24)
-            : _StampImage(
+            : StampImage(
                 key: ValueKey(recent.id),
                 archive: archive,
                 stamp: recent,
@@ -486,50 +452,4 @@ class _BookTile extends StatelessWidget {
       trailing: const Icon(Icons.chevron_right_rounded),
     );
   }
-}
-
-class _StampImage extends StatefulWidget {
-  const _StampImage({
-    super.key,
-    required this.archive,
-    required this.stamp,
-    this.thumbnail = false,
-  });
-
-  final StampArchive archive;
-  final ArchivedStamp stamp;
-  final bool thumbnail;
-
-  @override
-  State<_StampImage> createState() => _StampImageState();
-}
-
-class _StampImageState extends State<_StampImage> {
-  late final _image = widget.archive.readStamp(widget.stamp);
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Uint8List?>(
-    future: _image,
-    builder: (context, snapshot) {
-      final bytes = snapshot.data;
-      if (bytes != null) {
-        return Image.memory(
-          bytes,
-          cacheWidth: widget.thumbnail ? 320 : null,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => _error(context),
-        );
-      }
-      return snapshot.connectionState == ConnectionState.done
-          ? _error(context)
-          : const SizedBox.shrink();
-    },
-  );
-
-  Widget _error(BuildContext context) => widget.thumbnail
-      ? const Icon(Icons.broken_image_outlined, color: stampGreen)
-      : Text(
-          StampLabel.storedStampError.of(context),
-          textAlign: TextAlign.center,
-        );
 }

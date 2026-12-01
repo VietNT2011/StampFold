@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import 'stamp_label.dart';
+import 'stamp_png.dart';
 
 enum StampFrame {
   portrait(4 / 5, _StampEdge.perforated, Color(0xFFFFF1D9)),
@@ -56,32 +57,19 @@ Future<Uint8List> renderStamp({
   required StampFrame frame,
   required Offset focus,
   required double zoom,
-}) async {
+}) {
   const longestSide = 1080;
   final ratio = frame.aspectRatio;
   final width = ratio >= 1 ? longestSide : (longestSide * ratio).round();
   final height = ratio <= 1 ? longestSide : (longestSide / ratio).round();
-  final recorder = ui.PictureRecorder();
-  StampPreviewPainter(
+  final painter = StampPreviewPainter(
     image: image,
     focus: focus,
     zoom: zoom,
     frame: frame,
     withShadow: false,
-  ).paint(Canvas(recorder), Size(width.toDouble(), height.toDouble()));
-  final picture = recorder.endRecording();
-  try {
-    final stamp = await picture.toImage(width, height);
-    try {
-      final png = await stamp.toByteData(format: ui.ImageByteFormat.png);
-      if (png == null) throw StateError('Could not encode stamp');
-      return png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
-    } finally {
-      stamp.dispose();
-    }
-  } finally {
-    picture.dispose();
-  }
+  );
+  return renderPng(width, height, painter.paint);
 }
 
 class StampPreviewPainter extends CustomPainter {

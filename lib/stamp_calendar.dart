@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'stamp_archive.dart';
 import 'stamp_books.dart';
+import 'stamp_gallery.dart';
 import 'stamp_label.dart';
 import 'stamp_palette.dart';
 
